@@ -1,0 +1,15 @@
+.env
+
+bin/
+tmp/
+
+*.log
+
+.idea/
+.vscode/
+
+.DS_Store
+
+coverage.out
+
+vendor/
