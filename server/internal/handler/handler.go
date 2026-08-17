@@ -45,7 +45,7 @@ func (h *Handler) Health(c *gin.Context) {
 func (h *Handler) ConnectWallet(c *gin.Context) {
 	var request connectWalletRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "Dữ liệu kết nối ví không hợp lệ.", requestvalidator.Details(err))
+		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "The wallet connection data is invalid.", requestvalidator.Details(err))
 		return
 	}
 
@@ -99,7 +99,7 @@ func (h *Handler) CareForFish(c *gin.Context) {
 	}
 	var request careRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "Hành động chăm cá không hợp lệ.", requestvalidator.Details(err))
+		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "The fish care action is invalid.", requestvalidator.Details(err))
 		return
 	}
 	result, err := h.service.CareForFish(c.Request.Context(), playerID(c), fishID, request.Action)
@@ -117,7 +117,7 @@ func (h *Handler) UpdateAquarium(c *gin.Context) {
 	}
 	var request service.UpdateAquariumInput
 	if err := c.ShouldBindJSON(&request); err != nil {
-		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "Thiết kế bể cá không hợp lệ.", requestvalidator.Details(err))
+		response.Fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "The aquarium design is invalid.", requestvalidator.Details(err))
 		return
 	}
 	result, err := h.service.UpdateAquarium(c.Request.Context(), playerID(c), aquariumID, request)
@@ -173,7 +173,7 @@ func playerID(c *gin.Context) uint {
 func uintParam(c *gin.Context, name string) (uint, bool) {
 	parsed, err := strconv.ParseUint(c.Param(name), 10, 64)
 	if err != nil || parsed == 0 {
-		response.Fail(c, http.StatusBadRequest, "INVALID_ID", "ID không hợp lệ.", nil)
+		response.Fail(c, http.StatusBadRequest, "INVALID_ID", "The ID is invalid.", nil)
 		return 0, false
 	}
 	return uint(parsed), true
@@ -182,24 +182,24 @@ func uintParam(c *gin.Context, name string) (uint, bool) {
 func handleError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, apperror.ErrUnauthorized):
-		response.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Ví chưa được xác thực.", nil)
+		response.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "The wallet has not been authenticated.", nil)
 	case errors.Is(err, apperror.ErrForbidden):
-		response.Fail(c, http.StatusForbidden, "FORBIDDEN", "Bạn không có quyền với tài nguyên này.", nil)
+		response.Fail(c, http.StatusForbidden, "FORBIDDEN", "You do not have permission to access this resource.", nil)
 	case errors.Is(err, apperror.ErrNotFound):
-		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "Không tìm thấy dữ liệu yêu cầu.", nil)
+		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "The requested resource was not found.", nil)
 	case errors.Is(err, apperror.ErrInvalidAction):
-		response.Fail(c, http.StatusBadRequest, "INVALID_CARE_ACTION", "Chỉ hỗ trợ feed, clean hoặc play.", nil)
+		response.Fail(c, http.StatusBadRequest, "INVALID_CARE_ACTION", "Only feed, clean, and play are supported.", nil)
 	case errors.Is(err, apperror.ErrInvalidDecoration):
-		response.Fail(c, http.StatusBadRequest, "INVALID_DECORATION", "Phụ kiện không hợp lệ.", nil)
+		response.Fail(c, http.StatusBadRequest, "INVALID_DECORATION", "The decoration is invalid.", nil)
 	case errors.Is(err, apperror.ErrDecorationMissing):
-		response.Fail(c, http.StatusConflict, "DECORATION_NOT_OWNED", "Bạn chưa sở hữu phụ kiện này.", nil)
+		response.Fail(c, http.StatusConflict, "DECORATION_NOT_OWNED", "You do not own this decoration yet.", nil)
 	case errors.Is(err, apperror.ErrDecorationOwned):
-		response.Fail(c, http.StatusConflict, "DECORATION_ALREADY_OWNED", "Bạn đã sở hữu phụ kiện này.", nil)
+		response.Fail(c, http.StatusConflict, "DECORATION_ALREADY_OWNED", "You already own this decoration.", nil)
 	case errors.Is(err, apperror.ErrInsufficientPearls):
-		response.Fail(c, http.StatusConflict, "INSUFFICIENT_PEARLS", "Bạn không đủ ngọc trai.", nil)
+		response.Fail(c, http.StatusConflict, "INSUFFICIENT_PEARLS", "You do not have enough pearls.", nil)
 	case errors.Is(err, apperror.ErrNothingToClaim):
-		response.Fail(c, http.StatusConflict, "NOTHING_TO_CLAIM", "Chưa có nhiệm vụ hoàn thành để nhận thưởng.", nil)
+		response.Fail(c, http.StatusConflict, "NOTHING_TO_CLAIM", "There are no completed tasks to claim yet.", nil)
 	default:
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Đã có lỗi xảy ra.", nil)
+		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Something went wrong.", nil)
 	}
 }

@@ -33,13 +33,13 @@ func RequireWallet(repository *repository.GameRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		wallet := strings.TrimSpace(c.GetHeader("X-Wallet-Address"))
 		if wallet == "" {
-			response.Fail(c, http.StatusUnauthorized, "WALLET_REQUIRED", "Kết nối ví trước khi sử dụng tính năng này.", nil)
+			response.Fail(c, http.StatusUnauthorized, "WALLET_REQUIRED", "Connect your wallet before using this feature.", nil)
 			return
 		}
 
 		player, err := repository.PlayerByWallet(c.Request.Context(), wallet)
 		if err != nil {
-			response.Fail(c, http.StatusUnauthorized, "WALLET_NOT_CONNECTED", "Ví chưa có phiên Bao for Fish.", nil)
+			response.Fail(c, http.StatusUnauthorized, "WALLET_NOT_CONNECTED", "This wallet does not have a Bao for Fish session.", nil)
 			return
 		}
 		c.Set(PlayerIDKey, player.ID)

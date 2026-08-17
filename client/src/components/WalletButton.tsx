@@ -41,7 +41,7 @@ export default function WalletButton({ address, syncing = false, onConnected, on
   async function connect() {
     const ethereum = provider();
     if (!ethereum) {
-      onError("Bạn cần cài MetaMask để kết nối ví. Chế độ demo vẫn có thể sử dụng bình thường.");
+      onError("Install MetaMask to connect your wallet. You can still explore in demo mode.");
       return;
     }
 
@@ -52,7 +52,7 @@ export default function WalletButton({ address, syncing = false, onConnected, on
         await onConnected(accounts[0]);
       }
     } catch {
-      onError("Yêu cầu kết nối ví đã bị hủy.");
+      onError("The wallet connection request was cancelled.");
     } finally {
       setWalletLoading(false);
     }
@@ -61,9 +61,9 @@ export default function WalletButton({ address, syncing = false, onConnected, on
   const loading = walletLoading || syncing;
 
   return (
-    <button className={`wallet-button ${address ? "wallet-button--connected" : ""}`} onClick={connect} disabled={loading} title={address ?? "Kết nối MetaMask"}>
+    <button className={`wallet-button ${address ? "wallet-button--connected" : ""}`} onClick={connect} disabled={loading} title={address ?? "Connect MetaMask"}>
       <span className="wallet-icon" aria-hidden="true">◇</span>
-      <span>{loading ? "Đang đồng bộ..." : address ? `${address.slice(0, 5)}...${address.slice(-4)}` : "Kết nối ví"}</span>
+      <span>{loading ? "Syncing..." : address ? `${address.slice(0, 5)}...${address.slice(-4)}` : "Connect wallet"}</span>
       {address && <i />}
     </button>
   );

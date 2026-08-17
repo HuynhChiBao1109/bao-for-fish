@@ -34,15 +34,15 @@ func New(db *gorm.DB, contractAddress string, seedDemoData bool) *GameRepository
 
 func (r *GameRepository) SeedCatalog(ctx context.Context) error {
 	items := []model.Decoration{
-		{Code: "aqua", Name: "Nắng xanh", Category: "light", Rarity: "common", Icon: "☀", PearlCost: 0},
-		{Code: "sunset", Name: "Hoàng hôn", Category: "light", Rarity: "rare", Icon: "◒", PearlCost: 24},
-		{Code: "moon", Name: "Đêm trăng", Category: "light", Rarity: "epic", Icon: "☾", PearlCost: 36},
-		{Code: "kelp", Name: "Rừng rong", Category: "plant", Rarity: "common", Icon: "🌿", PearlCost: 0},
-		{Code: "coral", Name: "San hô đào", Category: "plant", Rarity: "rare", Icon: "🪸", PearlCost: 28},
-		{Code: "lotus", Name: "Sen biển", Category: "plant", Rarity: "epic", Icon: "🪷", PearlCost: 42},
-		{Code: "hoop", Name: "Vòng san hô", Category: "toy", Rarity: "common", Icon: "⭕", PearlCost: 0, BonusType: "happiness", Bonus: 2},
-		{Code: "castle", Name: "Lâu đài cát", Category: "toy", Rarity: "rare", Icon: "🏰", PearlCost: 32, BonusType: "exploration", Bonus: 3},
-		{Code: "chest", Name: "Rương ngọc trai", Category: "toy", Rarity: "epic", Icon: "🧰", PearlCost: 48, BonusType: "luck", Bonus: 2},
+		{Code: "aqua", Name: "Aqua Glow", Category: "light", Rarity: "common", Icon: "☀", PearlCost: 0},
+		{Code: "sunset", Name: "Coral Sunset", Category: "light", Rarity: "rare", Icon: "◒", PearlCost: 24},
+		{Code: "moon", Name: "Moonlit Tide", Category: "light", Rarity: "epic", Icon: "☾", PearlCost: 36},
+		{Code: "kelp", Name: "Kelp Forest", Category: "plant", Rarity: "common", Icon: "🌿", PearlCost: 0},
+		{Code: "coral", Name: "Peach Coral", Category: "plant", Rarity: "rare", Icon: "🪸", PearlCost: 28},
+		{Code: "lotus", Name: "Sea Lotus", Category: "plant", Rarity: "epic", Icon: "🪷", PearlCost: 42},
+		{Code: "hoop", Name: "Coral Hoop", Category: "toy", Rarity: "common", Icon: "⭕", PearlCost: 0, BonusType: "happiness", Bonus: 2},
+		{Code: "castle", Name: "Sand Castle", Category: "toy", Rarity: "rare", Icon: "🏰", PearlCost: 32, BonusType: "exploration", Bonus: 3},
+		{Code: "chest", Name: "Pearl Chest", Category: "toy", Rarity: "epic", Icon: "🧰", PearlCost: 48, BonusType: "luck", Bonus: 2},
 	}
 
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
@@ -372,7 +372,7 @@ func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) er
 	var aquarium model.Aquarium
 	if err := tx.Where("player_id = ?", player.ID).
 		Attrs(model.Aquarium{
-			Name: "Bể cá của " + player.DisplayName, WaterQuality: 92, Temperature: 26,
+			Name: player.DisplayName + "'s Aquarium", WaterQuality: 92, Temperature: 26,
 			LightTheme: "aqua", PlantTheme: "kelp", ToyTheme: "hoop", BubblesEnabled: true,
 		}).
 		FirstOrCreate(&aquarium, model.Aquarium{PlayerID: player.ID}).Error; err != nil {
@@ -383,15 +383,25 @@ func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) er
 	if err := tx.Model(&model.FishNFT{}).Where("owner_id = ?", player.ID).Count(&fishCount).Error; err != nil {
 		return err
 	}
-	if fishCount == 0 && r.seedDemoData {
+	if r.seedDemoData {
 		seedFish := []model.FishNFT{
-			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 183), ContractAddress: r.contractAddress, ChainID: 137, Name: "Bao", Species: "Cá ngọc vân", Rarity: "legendary", Color: "#d6f6ef", Accent: "#54bfae", Level: 12, XP: 1120, Hunger: 76, Cleanliness: 92, Happiness: 84, Bond: 72, InTank: true},
-			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 247), ContractAddress: r.contractAddress, ChainID: 137, Name: "Mây", Species: "Cá thiên thanh", Rarity: "epic", Color: "#dcecff", Accent: "#679fe5", Level: 8, XP: 720, Hunger: 81, Cleanliness: 88, Happiness: 79, Bond: 64, InTank: true},
-			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 502), ContractAddress: r.contractAddress, ChainID: 137, Name: "Nắng", Species: "Cá đuôi lửa", Rarity: "rare", Color: "#fff0d6", Accent: "#efa95f", Level: 6, XP: 520, Hunger: 59, Cleanliness: 85, Happiness: 75, Bond: 57, InTank: true},
-			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 714), ContractAddress: r.contractAddress, ChainID: 137, Name: "Rêu", Species: "Cá rừng sâu", Rarity: "common", Color: "#e3f3df", Accent: "#7cae71", Level: 3, XP: 240, Hunger: 72, Cleanliness: 91, Happiness: 82, Bond: 49, InTank: true},
+			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 183), ContractAddress: r.contractAddress, ChainID: 137, Name: "Bao", Species: "Cloudscale Fish", Rarity: "legendary", Color: "#d6f6ef", Accent: "#54bfae", Level: 12, XP: 1120, Hunger: 76, Cleanliness: 92, Happiness: 84, Bond: 72, InTank: true},
+			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 247), ContractAddress: r.contractAddress, ChainID: 137, Name: "Cloud", Species: "Azurefin Fish", Rarity: "epic", Color: "#dcecff", Accent: "#679fe5", Level: 8, XP: 720, Hunger: 81, Cleanliness: 88, Happiness: 79, Bond: 64, InTank: true},
+			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 502), ContractAddress: r.contractAddress, ChainID: 137, Name: "Sunny", Species: "Firetail Fish", Rarity: "rare", Color: "#fff0d6", Accent: "#efa95f", Level: 6, XP: 520, Hunger: 59, Cleanliness: 85, Happiness: 75, Bond: 57, InTank: true},
+			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 714), ContractAddress: r.contractAddress, ChainID: 137, Name: "Moss", Species: "Deepwood Fish", Rarity: "common", Color: "#e3f3df", Accent: "#7cae71", Level: 3, XP: 240, Hunger: 72, Cleanliness: 91, Happiness: 82, Bond: 49, InTank: true},
 		}
-		if err := tx.Create(&seedFish).Error; err != nil {
-			return err
+		if fishCount == 0 {
+			if err := tx.Create(&seedFish).Error; err != nil {
+				return err
+			}
+		} else {
+			for i := range seedFish {
+				if err := tx.Model(&model.FishNFT{}).
+					Where("owner_id = ? AND token_id = ?", player.ID, seedFish[i].TokenID).
+					Updates(map[string]any{"name": seedFish[i].Name, "species": seedFish[i].Species}).Error; err != nil {
+					return err
+				}
+			}
 		}
 	}
 
@@ -414,12 +424,13 @@ func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) er
 
 func (r *GameRepository) ensureDailyTasks(tx *gorm.DB, playerID uint) error {
 	tasks := []model.DailyTask{
-		{PlayerID: playerID, TaskDate: today(), Code: "feed_fish", Title: "Cho cá ăn một lần", Target: 1, RewardPearls: 4},
-		{PlayerID: playerID, TaskDate: today(), Code: "care_fish", Title: "Chăm cá 3 lần", Target: 3, RewardPearls: 5},
-		{PlayerID: playerID, TaskDate: today(), Code: "decorate_tank", Title: "Trang trí bể cá", Target: 1, RewardPearls: 3},
+		{PlayerID: playerID, TaskDate: today(), Code: "feed_fish", Title: "Feed a fish once", Target: 1, RewardPearls: 4},
+		{PlayerID: playerID, TaskDate: today(), Code: "care_fish", Title: "Care for fish three times", Target: 3, RewardPearls: 5},
+		{PlayerID: playerID, TaskDate: today(), Code: "decorate_tank", Title: "Decorate the aquarium", Target: 1, RewardPearls: 3},
 	}
 	for i := range tasks {
 		if err := tx.Where("player_id = ? AND task_date = ? AND code = ?", playerID, tasks[i].TaskDate, tasks[i].Code).
+			Assign(map[string]any{"title": tasks[i].Title, "target": tasks[i].Target, "reward_pearls": tasks[i].RewardPearls}).
 			FirstOrCreate(&tasks[i]).Error; err != nil {
 			return err
 		}

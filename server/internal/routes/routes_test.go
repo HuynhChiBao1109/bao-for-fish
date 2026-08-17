@@ -38,7 +38,7 @@ func TestWalletBootstrapCareAndDecorateFlow(t *testing.T) {
 	}
 	router := route.New(handler.New(service.New(repo), db), repo, "http://localhost:5173")
 
-	connect := request(router, http.MethodPost, "/api/v1/session/wallet", `{"wallet_address":"`+wallet+`","display_name":"An"}`, "")
+	connect := request(router, http.MethodPost, "/api/v1/session/wallet", `{"wallet_address":"`+wallet+`","display_name":"Alex"}`, "")
 	if connect.Code != http.StatusCreated || !strings.Contains(connect.Body.String(), `"success":true`) {
 		t.Fatalf("connect response: status=%d body=%s", connect.Code, connect.Body.String())
 	}

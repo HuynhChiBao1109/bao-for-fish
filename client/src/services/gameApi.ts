@@ -134,7 +134,7 @@ export function savedWallet() {
   return activeWallet || null;
 }
 
-export async function connectWalletSession(walletAddress: string, displayName = "An") {
+export async function connectWalletSession(walletAddress: string, displayName = "Alex") {
   setAPIWallet(walletAddress);
   return request<ConnectResult>(api.post("/session/wallet", { wallet_address: walletAddress, display_name: displayName }));
 }
@@ -171,7 +171,7 @@ async function request<T>(promise: Promise<{ data: Envelope<T> }>): Promise<T> {
     const axiosError = error as AxiosError<Envelope<never>>;
     const apiError = axiosError.response?.data.error;
     throw new GameAPIError(
-      apiError?.message ?? (axiosError.code === "ECONNABORTED" ? "Backend phản hồi quá chậm." : "Không thể kết nối Bao for Fish API."),
+      apiError?.message ?? (axiosError.code === "ECONNABORTED" ? "The backend is taking too long to respond." : "Unable to connect to the Bao for Fish API."),
       apiError?.code ?? axiosError.code ?? "NETWORK_ERROR",
       axiosError.response?.status,
     );

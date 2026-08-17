@@ -20,7 +20,7 @@ func TestCareDecorateAndClaimDailyRewards(t *testing.T) {
 	repo := testRepository(t, true)
 	ctx := context.Background()
 
-	player, created, err := repo.ConnectPlayer(ctx, testWallet, "An")
+	player, created, err := repo.ConnectPlayer(ctx, testWallet, "Alex")
 	if err != nil {
 		t.Fatalf("connect player: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestCareDecorateAndClaimDailyRewards(t *testing.T) {
 func TestDecorationRequiresOwnershipAndPurchaseIsAtomic(t *testing.T) {
 	repo := testRepository(t, false)
 	ctx := context.Background()
-	player, _, err := repo.ConnectPlayer(ctx, testWallet, "An")
+	player, _, err := repo.ConnectPlayer(ctx, testWallet, "Alex")
 	if err != nil {
 		t.Fatalf("connect player: %v", err)
 	}

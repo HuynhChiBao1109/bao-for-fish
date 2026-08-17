@@ -1,8 +1,8 @@
 # Bao for Fish API
 
-Backend cho flow nuôi và trang trí cá NFT, xây bằng Gin, GORM và PostgreSQL. Toàn bộ CRUD, preload association, migration và transaction đều dùng GORM; repository không chứa raw SQL.
+Backend for the NFT fish care and aquarium decoration experience, built with Gin, GORM, and PostgreSQL. CRUD operations, association preloading, migrations, and transactions use GORM throughout; the repository layer contains no raw SQL.
 
-## Chạy local
+## Run locally
 
 ```powershell
 docker compose up -d postgres
@@ -10,11 +10,11 @@ Copy-Item .env.example .env
 go run ./cmd/server
 ```
 
-Server mặc định chạy tại `http://localhost:8080`. Khi `AUTO_MIGRATE=true`, GORM tự tạo schema. `SEED_DEMO_DATA=true` tạo 4 cá NFT và inventory phụ kiện cho người chơi mới.
+The server runs at `http://localhost:8080` by default. With `AUTO_MIGRATE=true`, GORM creates the schema automatically. `SEED_DEMO_DATA=true` creates four NFT fish and a starter decoration inventory for each new player.
 
-## Xác thực prototype
+## Prototype authentication
 
-Tạo phiên bằng địa chỉ ví:
+Create a session with a wallet address:
 
 ```http
 POST /api/v1/session/wallet
@@ -22,35 +22,35 @@ Content-Type: application/json
 
 {
   "wallet_address": "0x1111111111111111111111111111111111111111",
-  "display_name": "An"
+  "display_name": "Alex"
 }
 ```
 
-Các API còn lại cần header:
+All remaining APIs require this header:
 
 ```http
 X-Wallet-Address: 0x1111111111111111111111111111111111111111
 ```
 
-Header này phù hợp cho giai đoạn nối FE. Trước khi production cần thay endpoint tạo phiên bằng nonce + chữ ký ví và phát access token.
+This header-based flow is intended for the FE integration stage. Before production, replace the session endpoint with a wallet nonce and signature challenge that issues an access token.
 
 ## Endpoints
 
-| Method | Endpoint | Chức năng |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/v1/health` | Health check API và PostgreSQL |
-| `POST` | `/api/v1/session/wallet` | Tạo/khôi phục người chơi từ ví |
-| `GET` | `/api/v1/bootstrap` | Player, bể cá, cá NFT, inventory và nhiệm vụ |
-| `GET` | `/api/v1/fish` | Danh sách cá NFT của ví |
-| `GET` | `/api/v1/fish/:fishID` | Chi tiết cá NFT |
-| `POST` | `/api/v1/fish/:fishID/care` | `feed`, `clean` hoặc `play` |
-| `PATCH` | `/api/v1/aquariums/:aquariumID` | Đổi tên, ánh sáng, cây, đồ chơi, bong bóng |
-| `GET` | `/api/v1/decorations` | Catalog phụ kiện và trạng thái sở hữu |
-| `POST` | `/api/v1/decorations/:code/purchase` | Mua phụ kiện bằng ngọc trai |
-| `GET` | `/api/v1/daily-tasks` | Nhiệm vụ trong ngày |
-| `POST` | `/api/v1/daily-tasks/claim` | Nhận toàn bộ thưởng đã hoàn thành |
+| `GET` | `/api/v1/health` | Check the API and PostgreSQL health |
+| `POST` | `/api/v1/session/wallet` | Create or restore a player from a wallet |
+| `GET` | `/api/v1/bootstrap` | Load the player, aquarium, NFT fish, inventory, and tasks |
+| `GET` | `/api/v1/fish` | List the wallet's NFT fish |
+| `GET` | `/api/v1/fish/:fishID` | Get NFT fish details |
+| `POST` | `/api/v1/fish/:fishID/care` | Perform `feed`, `clean`, or `play` |
+| `PATCH` | `/api/v1/aquariums/:aquariumID` | Update the name, lighting, plants, toys, and bubbles |
+| `GET` | `/api/v1/decorations` | List the decoration catalog and ownership state |
+| `POST` | `/api/v1/decorations/:code/purchase` | Purchase a decoration with pearls |
+| `GET` | `/api/v1/daily-tasks` | List today's tasks |
+| `POST` | `/api/v1/daily-tasks/claim` | Claim all completed rewards |
 
-Ví dụ chăm cá:
+Example care action:
 
 ```json
 {
@@ -58,7 +58,7 @@ Ví dụ chăm cá:
 }
 ```
 
-Ví dụ lưu thiết kế bể:
+Example aquarium design update:
 
 ```json
 {
@@ -71,20 +71,20 @@ Ví dụ lưu thiết kế bể:
 
 ## Data model
 
-- `players`: ví, level, XP và ngọc trai.
-- `aquariums`: trạng thái nước và theme trang trí đang dùng.
-- `fish_nfts`: token/contract/chain cùng chỉ số chăm sóc và độ thân thiết.
-- `decorations`: catalog phụ kiện.
-- `player_decorations`: inventory người chơi.
-- `aquarium_decorations`: vị trí các item trang trí mở rộng.
-- `care_logs`: lịch sử hành động chăm cá.
-- `daily_tasks`: tiến độ và trạng thái claim theo ngày.
+- `players`: wallets, levels, XP, and pearls.
+- `aquariums`: water state and active decoration themes.
+- `fish_nfts`: token, contract, and chain data with care and bond stats.
+- `decorations`: the accessory catalog.
+- `player_decorations`: each player's inventory.
+- `aquarium_decorations`: positions for extended decoration items.
+- `care_logs`: fish care action history.
+- `daily_tasks`: daily progress and claim state.
 
-## Kiểm thử
+## Tests
 
 ```powershell
 go test ./...
 go vet ./...
 ```
 
-Repository tests dùng SQLite thuần Go in-memory, vì vậy chạy được trong môi trường không có CGO; runtime vẫn dùng PostgreSQL.
+Repository tests use pure-Go in-memory SQLite, so they run without CGO. The application runtime still uses PostgreSQL.

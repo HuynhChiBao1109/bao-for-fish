@@ -4,44 +4,44 @@
 
 ### Your little ocean, alive with wonder.
 
-Một thế giới bể cá NFT vui nhộn, nơi mỗi chú cá là một người bạn có cá tính riêng.
+A playful NFT aquarium where every fish is a friend with a personality of its own.
 
-[Khám phá đại dương tại fish.b4f.site](https://fish.b4f.site)
+[Explore the ocean at fish.b4f.site](https://fish.b4f.site)
 
 </div>
 
 <br />
 
 <p align="center">
-  <img src="./client/src/assets/bao-fish-hero.png" alt="Bao for Fish — chú cá hoạt hình trong bể san hô phát sáng" width="100%" />
+  <img src="./client/src/assets/bao-fish-hero.png" alt="Bao for Fish — a whimsical fish swimming through a glowing coral aquarium" width="100%" />
 </p>
 
-## Một đại dương nhỏ của riêng bạn
+## A little ocean of your own
 
-**Bao for Fish** biến trải nghiệm sưu tầm NFT thành một không gian sống đầy màu sắc. Thay vì chỉ nằm yên trong bộ sưu tập, những chú cá xuất hiện trong bể, bơi lội, vui chơi và phản hồi lại sự chăm sóc của người nuôi.
+**Bao for Fish** turns NFT collecting into a colorful living world. Instead of sitting still in a collection, your fish appear inside the aquarium, swimming, playing, and responding to your care.
 
-Mỗi lần ghé thăm là một khoảnh khắc nhẹ nhàng: ngắm cá bơi qua lại, thay đổi ánh sáng, đặt thêm cây thủy sinh, chọn đồ chơi và tạo nên một góc đại dương mang dấu ấn riêng.
+Every visit is a gentle moment: watch your fish drift by, change the lighting, add aquatic plants, choose new toys, and shape a corner of the ocean that feels uniquely yours.
 
-## Trải nghiệm chính
+## The experience
 
-| Nuôi dưỡng | Trang trí | Sưu tầm | Thư giãn |
+| Nurture | Decorate | Collect | Unwind |
 | --- | --- | --- | --- |
-| Cho cá ăn, thay nước, chơi cùng cá và xây dựng mức độ thân thiết. | Phối ánh sáng, rong biển, san hô, đồ chơi và hiệu ứng bong bóng. | Khám phá những chú cá NFT với tên, màu sắc, độ hiếm và cá tính riêng. | Theo dõi đàn cá chuyển động trong một thế giới hoạt hình dịu dàng và vui mắt. |
+| Feed your fish, refresh the water, play together, and build a lasting bond. | Mix lighting, sea plants, coral, toys, and bubble effects. | Discover NFT fish with unique names, colors, rarities, and personalities. | Watch your school of fish move through a soft and joyful animated world. |
 
-## Linh hồn của Bao for Fish
+## The spirit of Bao for Fish
 
-Bao for Fish không hướng đến cảm giác mô phỏng chân thực. Thế giới được xây dựng như một cuốn truyện hoạt hình dưới nước — mềm mại, đáng yêu và có một chút kỳ diệu.
+Bao for Fish is not trying to be a realistic simulation. Its world feels more like an underwater storybook—soft, lovable, and touched with a little magic.
 
-- **Ấm áp:** mỗi chú cá được nhìn như một người bạn, không chỉ là một tài sản số.
-- **Sống động:** cá luôn chuyển động, bể luôn có ánh sáng, bong bóng và những chi tiết nhỏ để khám phá.
-- **Cá nhân:** mỗi người có thể tạo ra một bể cá mang màu sắc và phong cách riêng.
-- **Dễ gần:** trải nghiệm blockchain được đặt phía sau niềm vui nuôi cá và sưu tầm.
+- **Warm:** every fish feels like a companion, not just a digital asset.
+- **Alive:** fish are always moving, while light, bubbles, and tiny details keep the aquarium in motion.
+- **Personal:** every keeper can create an aquarium with its own colors and character.
+- **Approachable:** the blockchain stays behind the simple joy of caring and collecting.
 
-## Ngôn ngữ hình ảnh
+## Visual language
 
-Thế giới Bao for Fish kết hợp sắc xanh đại dương sâu với ánh ngọc lam, san hô hồng đào và những điểm sáng vàng ấm. Hình khối bo tròn, chuyển động mềm và biểu cảm đáng yêu tạo nên cảm giác thân thiện ngay từ lần đầu bước vào bể.
+The Bao for Fish world blends deep ocean blues with turquoise light, peach coral, and warm golden highlights. Rounded shapes, gentle motion, and expressive characters make the aquarium feel welcoming from the very first visit.
 
-> Một nơi để sưu tầm, chăm sóc và dành vài phút bình yên bên những người bạn dưới nước.
+> A place to collect, care, and spend a few peaceful minutes with your underwater friends.
 
 <br />
 
