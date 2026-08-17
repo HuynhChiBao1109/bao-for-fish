@@ -1,59 +1,70 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export default function WalletButton() {
-  const [address, setAddress] =
-    useState<string | null>(null);
+type EthereumProvider = {
+  request: (args: { method: string }) => Promise<string[]>;
+  on?: (event: "accountsChanged", handler: (accounts: string[]) => void) => void;
+  removeListener?: (event: "accountsChanged", handler: (accounts: string[]) => void) => void;
+};
 
-  const [loading, setLoading] = useState(false);
+type WalletButtonProps = {
+  address: string | null;
+  syncing?: boolean;
+  onConnected: (address: string) => Promise<void> | void;
+  onDisconnected: () => void;
+  onError: (message: string) => void;
+};
+
+function provider() {
+  return (window as Window & { ethereum?: EthereumProvider }).ethereum;
+}
+
+export default function WalletButton({ address, syncing = false, onConnected, onDisconnected, onError }: WalletButtonProps) {
+  const [walletLoading, setWalletLoading] = useState(false);
+
+  useEffect(() => {
+    const ethereum = provider();
+    if (!ethereum?.on) return;
+
+    const handleAccounts = (accounts: string[]) => {
+      const nextAddress = accounts[0];
+      if (nextAddress) {
+        void onConnected(nextAddress);
+      } else {
+        onDisconnected();
+      }
+    };
+
+    ethereum.on("accountsChanged", handleAccounts);
+    return () => ethereum.removeListener?.("accountsChanged", handleAccounts);
+  }, [onConnected, onDisconnected]);
 
   async function connect() {
-    const ethereum = (
-      window as Window & {
-        ethereum?: {
-          request: (args: {
-            method: string;
-          }) => Promise<string[]>;
-        };
-      }
-    ).ethereum;
-
+    const ethereum = provider();
     if (!ethereum) {
-      alert(
-        "MetaMask is not installed. Install it to connect your wallet.",
-      );
-
+      onError("Bạn cần cài MetaMask để kết nối ví. Chế độ demo vẫn có thể sử dụng bình thường.");
       return;
     }
 
     try {
-      setLoading(true);
-
-      const accounts =
-        await ethereum.request({
-          method: "eth_requestAccounts",
-        });
-
-      setAddress(accounts[0] ?? null);
+      setWalletLoading(true);
+      const accounts = await ethereum.request({ method: "eth_requestAccounts" });
+      if (accounts[0]) {
+        await onConnected(accounts[0]);
+      }
     } catch {
-      // User rejected connection.
+      onError("Yêu cầu kết nối ví đã bị hủy.");
     } finally {
-      setLoading(false);
+      setWalletLoading(false);
     }
   }
 
-  return (
-    <button
-      className="wallet-button"
-      onClick={connect}
-      disabled={loading}
-    >
-      <span className="wallet-dot" />
+  const loading = walletLoading || syncing;
 
-      {loading
-        ? "Connecting..."
-        : address
-          ? `${address.slice(0, 6)}...${address.slice(-4)}`
-          : "Connect Wallet"}
+  return (
+    <button className={`wallet-button ${address ? "wallet-button--connected" : ""}`} onClick={connect} disabled={loading} title={address ?? "Kết nối MetaMask"}>
+      <span className="wallet-icon" aria-hidden="true">◇</span>
+      <span>{loading ? "Đang đồng bộ..." : address ? `${address.slice(0, 5)}...${address.slice(-4)}` : "Kết nối ví"}</span>
+      {address && <i />}
     </button>
   );
 }

@@ -106,32 +106,24 @@ class GardenScene extends Phaser.Scene {
       1,
     );
 
-    island.beginPath();
-
-    island.ellipse(
+    island.fillEllipse(
       width * 0.50,
       height * 0.53,
       width * 0.62,
       height * 0.29,
     );
 
-    island.fillPath();
-
     island.fillStyle(
       0x6bc7e9,
       1,
     );
 
-    island.beginPath();
-
-    island.ellipse(
+    island.fillEllipse(
       width * 0.68,
       height * 0.54,
       95,
       42,
     );
-
-    island.fillPath();
 
     this.createPlots(
       width,

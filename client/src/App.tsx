@@ -1,169 +1,691 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 
-import GameCanvas from "./game/GameCanvas";
-import Inventory from "./components/Inventory";
+import heroArtwork from "./assets/bao-fish-hero.png";
 import WalletButton from "./components/WalletButton";
-import { useGameStore } from "./stores/gameStore";
+import {
+  careForFish as careForFishAPI,
+  claimDailyRewards,
+  connectWalletSession,
+  getBootstrap,
+  savedWallet,
+  saveAquarium,
+  setAPIWallet,
+} from "./services/gameApi";
+import type { APIFishNFT, GameSnapshot } from "./services/gameApi";
 
-export default function App() {
-  const [inventoryOpen, setInventoryOpen] = useState(true);
+const icons = {
+  home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></>,
+  aquarium: <><path d="M3 6h18v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path d="M3 14c3-2 5 2 8 0s5-2 10 0"/><path d="M8 10h.01"/></>,
+  collection: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
+  market: <><path d="M6 8V6a6 6 0 0 1 12 0v2"/><path d="M4 8h16l1 13H3Z"/></>,
+  compass: <><circle cx="12" cy="12" r="9"/><path d="m16 8-2.2 5.8L8 16l2.2-5.8Z"/></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
+  chevron: <path d="m9 18 6-6-6-6"/>,
+  arrow: <><path d="M5 12h14"/><path d="m14 7 5 5-5 5"/></>,
+  sparkles: <><path d="m12 3-1 3-3 1 3 1 1 3 1-3 3-1-3-1Z"/><path d="m18 14-.8 2.2L15 17l2.2.8L18 20l.8-2.2L21 17l-2.2-.8Z"/><path d="m5 13-.7 1.3L3 15l1.3.7L5 17l.7-1.3L7 15l-1.3-.7Z"/></>,
+  heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>,
+  food: <><path d="M12 21V8"/><path d="M7 3v4a5 5 0 0 0 10 0V3"/><path d="M7 3v4"/><path d="M12 3v5"/><path d="M17 3v4"/></>,
+  drop: <path d="M12 2S5 10 5 15a7 7 0 0 0 14 0c0-5-7-13-7-13Z"/>,
+  play: <><path d="M8 12h8"/><path d="M12 8v8"/><path d="M8 6h8a6 6 0 0 1 6 6v1a4 4 0 0 1-7 2.6L13 14h-2l-2 1.6A4 4 0 0 1 2 13v-1a6 6 0 0 1 6-6Z"/></>,
+  shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></>,
+  plus: <><path d="M12 5v14"/><path d="M5 12h14"/></>,
+  check: <path d="m5 12 4 4L19 6"/>,
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></>,
+  external: <><path d="M15 4h5v5"/><path d="m10 14 10-10"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></>,
+  menu: <><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></>,
+  close: <><path d="m6 6 12 12"/><path d="M18 6 6 18"/></>,
+  search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
+  filter: <><path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/></>,
+} as const;
 
-  const {
-    coins,
-    energy,
-    maxEnergy,
-    gardenLevel,
-    addCoins,
-    restoreEnergy,
-  } = useGameStore();
+function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {icons[name]}
+    </svg>
+  );
+}
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      restoreEnergy(1);
-    }, 3000);
+type Page = "home" | "aquarium" | "collection" | "market";
 
-    return () => window.clearInterval(timer);
-  }, [restoreEnergy]);
+type Fish = {
+  id: number;
+  name: string;
+  species: string;
+  emoji: string;
+  rarity: "Huyền thoại" | "Sử thi" | "Hiếm" | "Phổ thông";
+  level: number;
+  mood: string;
+  color: string;
+  accent: string;
+  token: string;
+  xp: number;
+  hunger: number;
+  cleanliness: number;
+  happiness: number;
+  bond: number;
+};
+
+type TankDecor = {
+  light: "aqua" | "sunset" | "moon";
+  plant: "kelp" | "coral" | "lotus";
+  toy: "hoop" | "castle" | "chest";
+  bubbles: boolean;
+};
+
+const fallbackFish: Fish[] = [
+  { id: 183, name: "Bao", species: "Cá ngọc vân", emoji: "🐠", rarity: "Huyền thoại", level: 12, mood: "Đang vui", color: "#d6f6ef", accent: "#54bfae", token: "#0183", xp: 1120, hunger: 76, cleanliness: 92, happiness: 84, bond: 72 },
+  { id: 247, name: "Mây", species: "Cá thiên thanh", emoji: "🐟", rarity: "Sử thi", level: 8, mood: "Buồn ngủ", color: "#dcecff", accent: "#679fe5", token: "#0247", xp: 720, hunger: 81, cleanliness: 88, happiness: 79, bond: 64 },
+  { id: 502, name: "Nắng", species: "Cá đuôi lửa", emoji: "🐡", rarity: "Hiếm", level: 6, mood: "Đói bụng", color: "#fff0d6", accent: "#efa95f", token: "#0502", xp: 520, hunger: 59, cleanliness: 85, happiness: 75, bond: 57 },
+  { id: 714, name: "Rêu", species: "Cá rừng sâu", emoji: "🐠", rarity: "Phổ thông", level: 3, mood: "Đang khám phá", color: "#e3f3df", accent: "#7cae71", token: "#0714", xp: 240, hunger: 72, cleanliness: 91, happiness: 82, bond: 49 },
+];
+
+function mapAPIFish(item: APIFishNFT, index = 0): Fish {
+  const rarity: Record<APIFishNFT["rarity"], Fish["rarity"]> = {
+    legendary: "Huyền thoại",
+    epic: "Sử thi",
+    rare: "Hiếm",
+    common: "Phổ thông",
+  };
+  const emojis = ["🐠", "🐟", "🐡", "🐠"];
+  const tokenNumber = item.token_id.split("-").at(-1) ?? item.token_id;
+
+  return {
+    id: item.id,
+    name: item.name,
+    species: item.species,
+    emoji: emojis[index % emojis.length],
+    rarity: rarity[item.rarity],
+    level: item.level,
+    mood: item.hunger < 65 ? "Đói bụng" : item.happiness >= 82 ? "Đang vui" : "Đang khám phá",
+    color: item.color,
+    accent: item.accent,
+    token: `#${tokenNumber}`,
+    xp: item.xp,
+    hunger: item.hunger,
+    cleanliness: item.cleanliness,
+    happiness: item.happiness,
+    bond: item.bond,
+  };
+}
+
+function careState(item: Fish) {
+  return { food: item.hunger, water: item.cleanliness, joy: item.happiness };
+}
+
+const navigation: { id: Page; label: string; icon: keyof typeof icons }[] = [
+  { id: "home", label: "Nhà của Bao", icon: "home" },
+  { id: "aquarium", label: "Bể cá", icon: "aquarium" },
+  { id: "collection", label: "Bộ sưu tập", icon: "collection" },
+  { id: "market", label: "Chợ san hô", icon: "market" },
+];
+
+function Progress({ value, color }: { value: number; color?: string }) {
+  return <span className="meter"><span style={{ width: `${value}%`, background: color }} /></span>;
+}
+
+function FishArtwork({ item, compact = false }: { item: Fish; compact?: boolean }) {
+  return (
+    <div className={`fish-art ${compact ? "fish-art--compact" : ""}`} style={{ "--fish-bg": item.color, "--fish-accent": item.accent } as CSSProperties}>
+      <span className="fish-bubble fish-bubble--one" />
+      <span className="fish-bubble fish-bubble--two" />
+      <span className="fish-shadow" />
+      <span className="fish-emoji" role="img" aria-label={item.species}>{item.emoji}</span>
+      <span className="plant plant--one" />
+      <span className="plant plant--two" />
+    </div>
+  );
+}
+
+function AnimatedFish({ item, index, selected, onSelect }: { item: Fish; index: number; selected: boolean; onSelect: () => void }) {
+  const swimStyle = {
+    "--swim-duration": `${15 + index * 3}s`,
+    "--swim-delay": `${-index * 5.2}s`,
+    "--swim-top": `${17 + index * 17}%`,
+    "--swim-size": `${index === 0 ? 130 : 96 + (index % 2) * 18}px`,
+    "--fish-main": item.accent,
+    "--fish-soft": item.color,
+  } as CSSProperties;
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">☁️</div>
+    <button
+      className={`swimming-fish swimming-fish--lane-${index + 1} ${selected ? "selected" : ""}`}
+      style={swimStyle}
+      onClick={onSelect}
+      aria-label={`Chọn ${item.name}, NFT ${item.token}`}
+    >
+      <span className="swimming-fish-name"><b>{item.name}</b>{item.token}</span>
+      <svg viewBox="0 0 190 110" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id={`fish-body-${item.id}`} x1="45" y1="18" x2="153" y2="90" gradientUnits="userSpaceOnUse">
+            <stop stopColor={item.color} />
+            <stop offset="1" stopColor={item.accent} />
+          </linearGradient>
+          <filter id={`fish-shadow-${item.id}`} x="-30%" y="-30%" width="160%" height="180%">
+            <feDropShadow dx="0" dy="7" stdDeviation="5" floodColor="#0d4d56" floodOpacity=".18" />
+          </filter>
+        </defs>
+        <g filter={`url(#fish-shadow-${item.id})`}>
+          <path className="cartoon-tail" d="M53 54 16 25C8 19 4 25 9 40l5 14-5 15c-5 16-1 21 7 15l37-30Z" fill={item.accent} />
+          <path className="cartoon-tail-detail" d="m21 33 31 21-30 21c4-13 4-29-1-42Z" fill={item.color} opacity=".75" />
+          <ellipse cx="105" cy="54" rx="58" ry="36" fill={`url(#fish-body-${item.id})`} />
+          <path className="cartoon-fin" d="M91 28c9-19 29-20 39-4-15-4-26 0-39 4Z" fill={item.accent} opacity=".85" />
+          <path className="cartoon-fin cartoon-fin--bottom" d="M92 79c10 18 28 19 38 4-14 3-26-1-38-4Z" fill={item.accent} opacity=".75" />
+          <path d="M142 68c-7 8-18 12-26 8 8-8 17-11 26-8Z" fill="#fff" opacity=".28" />
+          <circle cx="143" cy="44" r="10" fill="#fff" />
+          <circle cx="146" cy="44" r="5.5" fill="#173f48" />
+          <circle cx="148" cy="41.5" r="1.8" fill="#fff" />
+          <path d="M160 60c6 3 10 2 14-1" fill="none" stroke="#236269" strokeWidth="2.5" strokeLinecap="round" opacity=".7" />
+          <circle cx="132" cy="61" r="3" fill="#ef9f91" opacity=".45" />
+          <path d="M76 43c13 8 14 17 0 25" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".25" />
+        </g>
+      </svg>
+    </button>
+  );
+}
 
-          <div>
-            <div className="brand-name">Sky Garden NFT</div>
+function AquariumWorld({ decor, items, selected, onSelect, onDecorate }: { decor: TankDecor; items: Fish[]; selected: Fish; onSelect: (item: Fish) => void; onDecorate: () => void }) {
+  return (
+    <article className={`animated-tank tank-light--${decor.light}`}>
+      <div className="tank-glass-shine" />
+      <div className="tank-waterline"><span /><span /><span /></div>
+      <div className="tank-light-beam tank-light-beam--one" />
+      <div className="tank-light-beam tank-light-beam--two" />
+      <div className="tank-caustics"><i /><i /><i /></div>
 
-            <div className="brand-subtitle">
-              Build your island. Grow your garden.
-            </div>
-          </div>
+      {decor.bubbles && (
+        <div className="tank-bubbles" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, index) => <i key={index} style={{ "--bubble-index": index } as CSSProperties} />)}
         </div>
+      )}
 
-        <div className="resources">
-          <div className="resource-pill">
-            🪙 {coins.toLocaleString()}
-          </div>
+      <div className={`tank-plants tank-plants--${decor.plant}`} aria-hidden="true">
+        <span /><span /><span /><span /><span />
+      </div>
 
-          <div className="resource-pill">
-            ⚡ {energy}/{maxEnergy}
-          </div>
+      <div className={`tank-toy tank-toy--${decor.toy}`} aria-label="Đồ chơi đang đặt trong bể">
+        {decor.toy === "hoop" && <><span className="toy-hoop" /><small>VÒNG SAN HÔ</small></>}
+        {decor.toy === "castle" && <><span className="toy-castle">♜</span><small>LÂU ĐÀI CÁT</small></>}
+        {decor.toy === "chest" && <><span className="toy-chest">✦</span><small>RƯƠNG NGỌC TRAI</small></>}
+      </div>
 
-          <div className="resource-pill level-pill">
-            LVL {gardenLevel}
-          </div>
-        </div>
+      <div className="tank-sand"><i /><i /><i /></div>
 
-        <div className="top-actions">
-          <button
-            className="icon-button"
-            title="Notifications"
-          >
-            🔔
+      {items.map((item, index) => (
+        <AnimatedFish key={item.id} item={item} index={index} selected={selected.id === item.id} onSelect={() => onSelect(item)} />
+      ))}
+
+      <div className="tank-toolbar">
+        <span className="tank-status"><i /> Nước trong · 26°C</span>
+        <div><span className="tank-nft-count"><Icon name="shield" size={14} /> {items.length} NFT trong bể</span><button onClick={onDecorate}><Icon name="sparkles" size={15} /> Trang trí bể</button></div>
+      </div>
+
+      <div className="tank-selected-card">
+        <span className="tank-selected-avatar">{selected.emoji}</span>
+        <div><small>ĐANG CHỌN · NFT {selected.token}</small><strong>{selected.name}</strong><span>{selected.species} · Lv. {selected.level}</span></div>
+        <button onClick={() => onSelect(selected)} aria-label={`Tương tác với ${selected.name}`}><Icon name="heart" size={16} /></button>
+      </div>
+
+      <div className="tank-fish-dock" aria-label="Chọn cá trong bể">
+        {items.map((item) => (
+          <button key={item.id} className={selected.id === item.id ? "active" : ""} onClick={() => onSelect(item)} title={`${item.name} ${item.token}`}>
+            <span>{item.emoji}</span><i />
           </button>
+        ))}
+      </div>
+    </article>
+  );
+}
 
-          <WalletButton />
+export default function App() {
+  const [page, setPage] = useState<Page>(() => {
+    const hash = window.location.hash.replace("#", "");
+    return (["home", "aquarium", "collection", "market"] as Page[]).includes(hash as Page) ? hash as Page : "home";
+  });
+  const [fish, setFish] = useState<Fish[]>(fallbackFish);
+  const [selectedFish, setSelectedFish] = useState(fallbackFish[0]);
+  const [fishModalOpen, setFishModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [care, setCare] = useState(careState(fallbackFish[0]));
+  const [aquariumPanel, setAquariumPanel] = useState<"care" | "decorate">(() => new URLSearchParams(window.location.search).get("panel") === "decorate" ? "decorate" : "care");
+  const [decor, setDecor] = useState<TankDecor>({ light: "aqua", plant: "kelp", toy: "hoop", bubbles: true });
+  const [decorDirty, setDecorDirty] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(() => savedWallet());
+  const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
+  const [backendStatus, setBackendStatus] = useState<"demo" | "syncing" | "online">("demo");
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const autoSyncStarted = useRef(false);
+
+  const wellness = useMemo(() => Math.round((care.food + care.water + care.joy) / 3), [care]);
+  const playerName = snapshot?.player.display_name ?? "An";
+  const pearlBalance = snapshot?.player.pearls ?? 128;
+  const dailyTasks = snapshot?.daily_tasks ?? [];
+  const completedTasks = dailyTasks.length ? dailyTasks.filter((task) => task.completed).length : 3;
+  const dailyReward = dailyTasks.length ? dailyTasks.reduce((total, task) => total + task.reward_pearls, 0) : 12;
+  const claimableTasks = dailyTasks.filter((task) => task.completed && !task.claimed).length;
+  const ownedDecorationCodes = useMemo(() => new Set(snapshot?.inventory.map((item) => item.decoration.code) ?? []), [snapshot]);
+
+  const applySnapshot = useCallback((nextSnapshot: GameSnapshot) => {
+    const mappedFish = nextSnapshot.aquarium.fish.map(mapAPIFish);
+    const nextFish = mappedFish.length ? mappedFish : fallbackFish;
+
+    setSnapshot(nextSnapshot);
+    setFish(nextFish);
+    setSelectedFish((current) => {
+      const nextSelected = nextFish.find((item) => item.id === current.id || item.name === current.name) ?? nextFish[0];
+      setCare(careState(nextSelected));
+      return nextSelected;
+    });
+    setDecor({
+      light: nextSnapshot.aquarium.light_theme,
+      plant: nextSnapshot.aquarium.plant_theme,
+      toy: nextSnapshot.aquarium.toy_theme,
+      bubbles: nextSnapshot.aquarium.bubbles_enabled,
+    });
+    setDecorDirty(false);
+    setClaimed(nextSnapshot.daily_tasks.length > 0 && nextSnapshot.daily_tasks.every((task) => task.claimed));
+  }, []);
+
+  const syncWallet = useCallback(async (address: string, silent = false) => {
+    setWalletAddress(address);
+    setAPIWallet(address);
+    setBackendStatus("syncing");
+    try {
+      const result = await connectWalletSession(address, "An");
+      applySnapshot(result.snapshot);
+      setBackendStatus("online");
+      if (!silent) setNotice(result.created ? "Đã tạo hồ cá mới và đồng bộ với backend!" : "Đã đồng bộ dữ liệu từ backend.");
+    } catch (error) {
+      setBackendStatus("demo");
+      setNotice(error instanceof Error ? `${error.message} Đang dùng dữ liệu demo.` : "Backend chưa sẵn sàng. Đang dùng dữ liệu demo.");
+    }
+  }, [applySnapshot]);
+
+  const disconnectWallet = useCallback(() => {
+    setAPIWallet(null);
+    setWalletAddress(null);
+    setSnapshot(null);
+    setBackendStatus("demo");
+    setFish(fallbackFish);
+    setSelectedFish(fallbackFish[0]);
+    setCare(careState(fallbackFish[0]));
+    setNotice("Đã ngắt ví. Bạn đang ở chế độ demo.");
+  }, []);
+
+  useEffect(() => {
+    if (autoSyncStarted.current) return;
+    autoSyncStarted.current = true;
+    const address = savedWallet();
+    if (address) queueMicrotask(() => void syncWallet(address, true));
+  }, [syncWallet]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 2600);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  function navigate(next: Page) {
+    setPage(next);
+    window.history.replaceState(null, "", `#${next}`);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function careForFish(type: keyof typeof care) {
+    const messages = { food: `${selectedFish.name} ăn ngon lành! +12 no bụng`, water: "Nước trong veo rồi! +12 sạch sẽ", joy: `${selectedFish.name} rất thích trò này! +12 vui vẻ` };
+    const action = { food: "feed", water: "clean", joy: "play" } as const;
+
+    if (backendStatus === "online" && walletAddress) {
+      try {
+        setBusyAction(type);
+        const updated = await careForFishAPI(selectedFish.id, action[type]);
+        const mapped = mapAPIFish(updated, fish.findIndex((item) => item.id === selectedFish.id));
+        setFish((items) => items.map((item) => item.id === mapped.id ? mapped : item));
+        setSelectedFish(mapped);
+        setCare(careState(mapped));
+        const refreshed = await getBootstrap();
+        applySnapshot(refreshed);
+        setNotice(messages[type]);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Không thể cập nhật hành động chăm cá.");
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    setCare((current) => ({ ...current, [type]: Math.min(100, current[type] + 12) }));
+    setNotice(`${messages[type]} · Chế độ demo`);
+  }
+
+  function openFish(item: Fish) {
+    setSelectedFish(item);
+    setFishModalOpen(true);
+  }
+
+  function selectTankFish(item: Fish) {
+    setSelectedFish(item);
+    setCare(careState(item));
+    setNotice(`${item.name} đang bơi lại gần bạn!`);
+  }
+
+  function updateDecor<K extends keyof TankDecor>(key: K, value: TankDecor[K], label: string) {
+    setDecor((current) => ({ ...current, [key]: value }));
+    setDecorDirty(true);
+    setNotice(`Đã đặt ${label} vào bể.`);
+  }
+
+  async function saveDecorSettings() {
+    if (backendStatus === "online" && snapshot) {
+      try {
+        setBusyAction("decorate");
+        await saveAquarium(snapshot.aquarium.id, {
+          light_theme: decor.light,
+          plant_theme: decor.plant,
+          toy_theme: decor.toy,
+          bubbles_enabled: decor.bubbles,
+        });
+        applySnapshot(await getBootstrap());
+        setNotice("Đã lưu thiết kế bể cá lên backend!");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Không thể lưu thiết kế bể cá.");
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    setDecorDirty(false);
+    setNotice("Đã lưu thiết kế trong phiên demo.");
+  }
+
+  async function claimReward() {
+    if (backendStatus === "online" && walletAddress) {
+      try {
+        setBusyAction("claim");
+        const result = await claimDailyRewards();
+        applySnapshot(await getBootstrap());
+        setNotice(`Đã nhận ${result.reward_pearls} ngọc trai từ backend!`);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Không thể nhận phần thưởng.");
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    setClaimed(true);
+    setNotice("Đã nhận 12 ngọc trai trong chế độ demo!");
+  }
+
+  const pageTitles: Record<Page, { eyebrow: string; title: string; description: string }> = {
+    home: { eyebrow: "THỨ HAI, 17 THÁNG 8", title: `Chào buổi sáng, ${playerName}!`, description: "Bể cá đang rất yên bình. Bao vừa thức dậy và đang chờ bạn." },
+    aquarium: { eyebrow: "BỂ CÁ NFT CỦA BẠN", title: "Một đại dương nhỏ đang chuyển động", description: "Chọn cá để tương tác, chăm sóc và trang trí không gian sống theo phong cách của bạn." },
+    collection: { eyebrow: "TÀI SẢN CỦA BẠN", title: "Bộ sưu tập cá NFT", description: "Mỗi người bạn là một NFT độc nhất, được lưu giữ an toàn trong ví của bạn." },
+    market: { eyebrow: "KHÁM PHÁ CỘNG ĐỒNG", title: "Chợ san hô", description: "Tìm những người bạn mới được cộng đồng nuôi dưỡng và xác thực on-chain." },
+  };
+
+  const heading = pageTitles[page];
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileMenuOpen ? "sidebar--open" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark"><span>ბ</span><i /></div>
+          <div><strong>BAO</strong><span>for Fish</span></div>
+          <button className="mobile-close" onClick={() => setMobileMenuOpen(false)} aria-label="Đóng menu"><Icon name="close" /></button>
         </div>
-      </header>
 
-      <section className="game-layout">
-        <aside className="left-panel">
-          <div className="panel-card profile-card">
-            <div className="avatar">
-              🌱
-            </div>
+        <nav className="main-nav" aria-label="Điều hướng chính">
+          <span className="nav-label">KHÔNG GIAN CỦA BẠN</span>
+          {navigation.map((item) => (
+            <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => navigate(item.id)}>
+              <Icon name={item.icon} /><span>{item.label}</span>{item.id === "aquarium" && <i className="nav-dot" />}
+            </button>
+          ))}
+          <span className="nav-label nav-label--second">KHÁM PHÁ</span>
+          <button onClick={() => setNotice("Khu vực khám phá đang được hoàn thiện!")}><Icon name="compass" /><span>Bản đồ đại dương</span></button>
+        </nav>
 
-            <div>
-              <strong>Cloud Farmer</strong>
-              <span>Sky Island #1024</span>
-            </div>
-          </div>
+        <div className="sidebar-card">
+          <span className="sidebar-card-icon"><Icon name="sparkles" size={18} /></span>
+          <strong>Hành trình của {selectedFish.name}</strong>
+          <p>Tiếp tục chăm sóc để mở khóa hình thái mới.</p>
+          <Progress value={selectedFish.bond} />
+          <small>{selectedFish.xp.toLocaleString("vi-VN")} XP · Bond {selectedFish.bond}%</small>
+        </div>
 
-          <div className="panel-card quest-card">
-            <div className="card-title-row">
-              <span>Daily Quest</span>
+        <div className="sidebar-footer">
+          <button><span className="user-avatar">{playerName.slice(0, 2).toUpperCase()}</span><span><strong>{playerName}</strong><small>Người nuôi · Lv. {snapshot?.player.level ?? 8}</small></span><Icon name="chevron" size={16} /></button>
+        </div>
+      </aside>
 
-              <span className="quest-reward">
-                +120 🪙
-              </span>
-            </div>
+      {mobileMenuOpen && <button className="menu-backdrop" onClick={() => setMobileMenuOpen(false)} aria-label="Đóng menu" />}
 
-            <strong>Harvest 3 plants</strong>
+      <main className="main-content">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setMobileMenuOpen(true)} aria-label="Mở menu"><Icon name="menu" /></button>
+          <div className="mobile-brand">BAO <span>for Fish</span></div>
+          <div className={`network-pill backend-pill backend-pill--${backendStatus}`}><i /> {backendStatus === "online" ? "API đã đồng bộ" : backendStatus === "syncing" ? "Đang đồng bộ" : "Demo local"} <span>•</span> Polygon</div>
+          <button className="notification" aria-label="Thông báo"><Icon name="bell" /><i /></button>
+          <WalletButton address={walletAddress} syncing={backendStatus === "syncing"} onConnected={syncWallet} onDisconnected={disconnectWallet} onError={setNotice} />
+        </header>
 
-            <div className="progress">
-              <span style={{ width: "66%" }} />
-            </div>
+        <div className="page-content">
+          <header className="page-heading">
+            <div><span className="eyebrow">{heading.eyebrow}</span><h1>{heading.title}</h1><p>{heading.description}</p></div>
+            {page === "collection" && <button className="secondary-button"><Icon name="external" size={17} /> Xem trên blockchain</button>}
+          </header>
 
-            <small>2 / 3 completed</small>
-          </div>
+          {page === "home" && (
+            <>
+              <section className="dashboard-grid">
+                <article className="hero-card">
+                  <img src={heroArtwork} alt="Cá Bao bơi trong khu vườn san hô" />
+                  <div className="hero-shade" />
+                  <div className="hero-copy">
+                    <span className="live-badge"><i /> BAO ĐANG THỨC</span>
+                    <h2>Một thế giới nhỏ,<br />thuộc về bạn.</h2>
+                    <p>Chăm sóc, lớn lên và cùng nhau tạo nên câu chuyện độc nhất trên blockchain.</p>
+                    <div className="hero-actions">
+                      <button className="light-button" onClick={() => navigate("aquarium")}>Vào bể cá <Icon name="arrow" size={17} /></button>
+                      <button className="glass-button" onClick={() => openFish(selectedFish)}>Hồ sơ NFT</button>
+                    </div>
+                  </div>
+                  <div className="hero-fish-label"><span>Người bạn hiện tại</span><strong>{selectedFish.name} <small>{selectedFish.token}</small></strong></div>
+                </article>
 
-          <div className="panel-card weather-card">
-            <div className="weather-icon">
-              ☀️
-            </div>
+                <article className="wellness-card card">
+                  <div className="card-heading"><div><span className="eyebrow">NHỊP SỐNG HÔM NAY</span><h3>{selectedFish.name} đang rất ổn</h3></div><button aria-label="Thông tin"><Icon name="info" size={18} /></button></div>
+                  <div className="wellness-score">
+                    <div className="score-ring" style={{ "--score": `${wellness * 3.6}deg` } as CSSProperties}><span><strong>{wellness}</strong><small>/100</small></span></div>
+                    <div><strong>Tuyệt vời!</strong><p>Bạn đang chăm {selectedFish.name}<br />rất chu đáo.</p></div>
+                  </div>
+                  <div className="wellness-list">
+                    <div><span className="metric-icon metric-icon--food"><Icon name="food" size={17} /></span><span><strong>No bụng</strong><Progress value={care.food} color="#e2a65e" /></span><b>{care.food}%</b></div>
+                    <div><span className="metric-icon metric-icon--water"><Icon name="drop" size={17} /></span><span><strong>Nước sạch</strong><Progress value={care.water} color="#58b9bc" /></span><b>{care.water}%</b></div>
+                    <div><span className="metric-icon metric-icon--joy"><Icon name="heart" size={17} /></span><span><strong>Vui vẻ</strong><Progress value={care.joy} color="#df8290" /></span><b>{care.joy}%</b></div>
+                  </div>
+                </article>
+              </section>
 
-            <div>
-              <strong>Sunny Sky</strong>
+              <section className="journey-section">
+                <div className="section-heading"><div><span className="eyebrow">FLOW TRẢI NGHIỆM</span><h2>Hành trình lớn lên cùng nhau</h2></div><button className="text-button">Xem lộ trình <Icon name="arrow" size={16} /></button></div>
+                <div className="journey-track">
+                  {[
+                    { step: "01", title: "Nhận trứng", copy: "Chọn người bạn đầu tiên", done: true },
+                    { step: "02", title: "Chăm sóc", copy: "Tạo sự gắn kết mỗi ngày", active: true },
+                    { step: "03", title: "Tiến hóa", copy: "Mở khóa hình thái hiếm" },
+                    { step: "04", title: "NFT on-chain", copy: "Sở hữu và tự do khám phá" },
+                  ].map((item) => (
+                    <div className={`journey-step ${item.active ? "active" : ""} ${item.done ? "done" : ""}`} key={item.step}>
+                      <span className="step-number">{item.done ? <Icon name="check" size={17} /> : item.step}</span>
+                      <div><strong>{item.title}</strong><p>{item.copy}</p></div>
+                      {item.active && <span className="current-tag">ĐANG THỰC HIỆN</span>}
+                    </div>
+                  ))}
+                </div>
+              </section>
 
-              <span>
-                Perfect farming weather
-              </span>
-            </div>
-          </div>
-        </aside>
+              <section className="lower-grid">
+                <article className="friends-card card">
+                  <div className="section-heading"><div><span className="eyebrow">NHỮNG NGƯỜI BẠN</span><h2>Bể cá của bạn</h2></div><button className="text-button" onClick={() => navigate("collection")}>Xem tất cả <Icon name="arrow" size={16} /></button></div>
+                  <div className="fish-row">
+                    {fish.slice(0, 3).map((item) => (
+                      <button className="mini-fish-card" key={item.id} onClick={() => openFish(item)}>
+                        <FishArtwork item={item} compact />
+                        <span className={`rarity rarity--${item.rarity === "Huyền thoại" ? "legend" : item.rarity === "Sử thi" ? "epic" : "rare"}`}>{item.rarity}</span>
+                        <strong>{item.name} <small>{item.token}</small></strong>
+                        <p>Lv. {item.level} · {item.mood}</p>
+                      </button>
+                    ))}
+                    <button className="add-fish" onClick={() => navigate("market")}><span><Icon name="plus" /></span><strong>Thêm bạn mới</strong><p>Khám phá chợ cá</p></button>
+                  </div>
+                </article>
 
-        <section className="game-area">
-          <div className="game-toolbar">
-            <div>
-              <span className="eyebrow">
-                YOUR ISLAND
-              </span>
+                <article className="daily-card card">
+                  <div className="section-heading"><div><span className="eyebrow">MÓN QUÀ MỖI NGÀY</span><h2>Chăm đều, quà xịn</h2></div><span className="streak">🔥 5 ngày</span></div>
+                  <div className="daily-reward"><span className="pearl">◉</span><div><strong>{dailyReward} ngọc trai</strong><p>Hoàn thành {completedTasks}/{dailyTasks.length || 3} nhiệm vụ</p></div><button className={claimed ? "claimed" : ""} disabled={claimed || busyAction === "claim" || (backendStatus === "online" && claimableTasks === 0)} onClick={claimReward}>{busyAction === "claim" ? "Đang nhận..." : claimed ? "Đã nhận" : "Nhận quà"}</button></div>
+                  <div className="daily-progress"><span style={{ width: `${Math.round((completedTasks / (dailyTasks.length || 3)) * 100)}%` }} /></div>
+                  <small>Làm mới sau 08:42:16</small>
+                </article>
+              </section>
+            </>
+          )}
 
-              <h1>
-                Sky Garden <span>✦</span>
-              </h1>
-            </div>
+          {page === "aquarium" && (
+            <section className="aquarium-layout">
+              <AquariumWorld
+                decor={decor}
+                items={fish}
+                selected={selectedFish}
+                onSelect={selectTankFish}
+                onDecorate={() => setAquariumPanel("decorate")}
+              />
 
-            <div className="toolbar-actions">
-              <button
-                onClick={() => addCoins(25)}
-                className="soft-button"
-              >
-                ✨ Collect bonus
-              </button>
+              <aside className="aquarium-panel card">
+                <div className="panel-tabs">
+                  <button className={aquariumPanel === "care" ? "active" : ""} onClick={() => setAquariumPanel("care")}><Icon name="heart" size={16} /> Chăm cá</button>
+                  <button className={aquariumPanel === "decorate" ? "active" : ""} onClick={() => setAquariumPanel("decorate")}><Icon name="sparkles" size={16} /> Trang trí</button>
+                </div>
 
-              <button
-                onClick={() =>
-                  setInventoryOpen((value) => !value)
-                }
-                className="soft-button"
-              >
-                🎒 {inventoryOpen ? "Hide" : "Show"} inventory
-              </button>
-            </div>
-          </div>
+                {aquariumPanel === "care" && (
+                  <div className="care-panel-content">
+                    <span className="eyebrow">CHĂM SÓC HẰNG NGÀY</span><h2>{selectedFish.name} cần gì lúc này?</h2><p>Mỗi hành động giúp tăng điểm thân thiết và mở khóa ký ức mới.</p>
+                    <div className="care-actions">
+                      <button disabled={busyAction !== null} onClick={() => careForFish("food")}><span><Icon name="food" /></span><div><strong>{busyAction === "food" ? "Đang cho ăn..." : "Cho ăn"}</strong><small>No bụng {care.food}%</small></div><b>+5 XP</b></button>
+                      <button disabled={busyAction !== null} onClick={() => careForFish("water")}><span><Icon name="drop" /></span><div><strong>{busyAction === "water" ? "Đang thay nước..." : "Thay nước"}</strong><small>Sạch sẽ {care.water}%</small></div><b>+8 XP</b></button>
+                      <button disabled={busyAction !== null} onClick={() => careForFish("joy")}><span><Icon name="play" /></span><div><strong>{busyAction === "joy" ? "Đang chơi..." : `Chơi cùng ${selectedFish.name}`}</strong><small>Vui vẻ {care.joy}%</small></div><b>+10 XP</b></button>
+                    </div>
+                    <div className="bond-card"><div><span><Icon name="heart" size={18} /></span><div><small>ĐỘ THÂN THIẾT</small><strong>{selectedFish.bond >= 70 ? "Bạn thân" : "Bạn mới"}</strong></div><b>{selectedFish.bond}%</b></div><Progress value={selectedFish.bond} color="#ef8b93" /><p>Dữ liệu bond và XP được đồng bộ theo từng cá NFT.</p></div>
+                  </div>
+                )}
 
-          <div className="game-frame">
-            <GameCanvas />
-          </div>
+                {aquariumPanel === "decorate" && (
+                  <div className="decorate-panel">
+                    <div className="decorate-heading"><div><span className="eyebrow">XƯỞNG TRANG TRÍ</span><h2>Tạo bể cá của riêng bạn</h2></div><span className="pearl-balance">◉ {pearlBalance}</span></div>
+                    <p>Chạm vào một món đồ để xem thay đổi ngay trong bể.</p>
 
-          <div className="bottom-hint">
-            <span>
-              🖱️ Click plants to harvest
-            </span>
+                    <div className="decor-group">
+                      <div className="decor-group-title"><span>Ánh sáng</span><small>3 / 3 sở hữu</small></div>
+                      <div className="decor-options decor-options--light">
+                        {[
+                          { id: "aqua" as const, icon: "☀", name: "Nắng xanh", meta: "Dịu nhẹ" },
+                          { id: "sunset" as const, icon: "◒", name: "Hoàng hôn", meta: "Ấm áp" },
+                          { id: "moon" as const, icon: "☾", name: "Đêm trăng", meta: "Lấp lánh" },
+                        ].map((option) => (
+                          <button key={option.id} disabled={snapshot !== null && !ownedDecorationCodes.has(option.id)} className={`${decor.light === option.id ? "active" : ""} ${snapshot !== null && !ownedDecorationCodes.has(option.id) ? "locked" : ""}`} onClick={() => updateDecor("light", option.id, option.name)}>
+                            <span>{option.icon}</span><strong>{option.name}</strong><small>{option.meta}</small>{decor.light === option.id && <i><Icon name="check" size={10} /></i>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-            <span>
-              🌱 Empty plots can be planted from inventory
-            </span>
+                    <div className="decor-group">
+                      <div className="decor-group-title"><span>Cây thủy sinh</span><small>Đã mở khóa</small></div>
+                      <div className="decor-options">
+                        {[
+                          { id: "kelp" as const, icon: "🌿", name: "Rừng rong", meta: "Phổ thông" },
+                          { id: "coral" as const, icon: "🪸", name: "San hô đào", meta: "Hiếm" },
+                          { id: "lotus" as const, icon: "🪷", name: "Sen biển", meta: "Sử thi" },
+                        ].map((option) => (
+                          <button key={option.id} disabled={snapshot !== null && !ownedDecorationCodes.has(option.id)} className={`${decor.plant === option.id ? "active" : ""} ${snapshot !== null && !ownedDecorationCodes.has(option.id) ? "locked" : ""}`} onClick={() => updateDecor("plant", option.id, option.name)}>
+                            <span>{option.icon}</span><strong>{option.name}</strong><small>{option.meta}</small>{decor.plant === option.id && <i><Icon name="check" size={10} /></i>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-            <span>
-              ☁️ Island NFT: <b>#1024</b>
-            </span>
-          </div>
-        </section>
+                    <div className="decor-group">
+                      <div className="decor-group-title"><span>Đồ chơi</span><small>3 / 6 sở hữu</small></div>
+                      <div className="decor-options">
+                        {[
+                          { id: "hoop" as const, icon: "⭕", name: "Vòng san hô", meta: "+2 vui vẻ" },
+                          { id: "castle" as const, icon: "🏰", name: "Lâu đài cát", meta: "+3 khám phá" },
+                          { id: "chest" as const, icon: "🧰", name: "Rương ngọc", meta: "+2 may mắn" },
+                        ].map((option) => (
+                          <button key={option.id} disabled={snapshot !== null && !ownedDecorationCodes.has(option.id)} className={`${decor.toy === option.id ? "active" : ""} ${snapshot !== null && !ownedDecorationCodes.has(option.id) ? "locked" : ""}`} onClick={() => updateDecor("toy", option.id, option.name)}>
+                            <span>{option.icon}</span><strong>{option.name}</strong><small>{option.meta}</small>{decor.toy === option.id && <i><Icon name="check" size={10} /></i>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-        {inventoryOpen && <Inventory />}
-      </section>
-    </main>
+                    <button className="effect-switch" role="switch" aria-checked={decor.bubbles} onClick={() => updateDecor("bubbles", !decor.bubbles, decor.bubbles ? "bể không bong bóng" : "máy tạo bong bóng")}>
+                      <span className="effect-icon">◌</span><div><strong>Máy tạo bong bóng</strong><small>Hiệu ứng chuyển động trong bể</small></div><i className={decor.bubbles ? "on" : ""}><b /></i>
+                    </button>
+
+                    <button className="save-decor" disabled={!decorDirty || busyAction === "decorate"} onClick={saveDecorSettings}><Icon name="check" size={16} /> {busyAction === "decorate" ? "Đang lưu backend..." : decorDirty ? "Lưu thiết kế bể cá" : "Thiết kế đã được lưu"}</button>
+                  </div>
+                )}
+              </aside>
+            </section>
+          )}
+
+          {page === "collection" && (
+            <section className="collection-section">
+              <div className="collection-toolbar"><div className="search-box"><Icon name="search" size={18} /><input placeholder="Tìm theo tên hoặc mã NFT" /></div><button className="filter-button"><Icon name="filter" size={17} /> Tất cả độ hiếm</button><div className="collection-stat"><span>{fish.length}</span> NFT · <strong>{backendStatus === "online" ? "Đã đồng bộ" : "Demo"}</strong></div></div>
+              <div className="collection-grid">
+                {fish.map((item) => (
+                  <button className="collection-card" key={item.id} onClick={() => openFish(item)}>
+                    <FishArtwork item={item} />
+                    <div className="collection-card-info"><span className="rarity">{item.rarity}</span><h3>{item.name} <small>{item.token}</small></h3><p>{item.species}<span>Lv. {item.level}</span></p><div><span><Icon name="shield" size={14} /> Đã xác thực</span><b>Polygon</b></div></div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {page === "market" && (
+            <section className="market-section">
+              <div className="market-banner"><div><span className="eyebrow">BỘ SƯU TẬP MÙA HẠ</span><h2>Những sinh linh từ<br />Vịnh Ánh Trăng</h2><p>Chỉ 200 cá thể, mỗi cá thể mang một dải vân độc bản.</p><button onClick={() => setNotice("Đã thêm bạn vào danh sách chờ!")}>Khám phá bộ sưu tập <Icon name="arrow" size={17} /></button></div><span className="market-fish">🐠</span><i className="orb orb--one"/><i className="orb orb--two"/></div>
+              <div className="section-heading market-title"><div><span className="eyebrow">ĐANG ĐƯỢC YÊU THÍCH</span><h2>Gặp gỡ người bạn mới</h2></div><div className="market-tabs"><button className="active">Nổi bật</button><button>Mới nở</button><button>Giá tốt</button></div></div>
+              <div className="market-grid">
+                {fish.slice().reverse().map((item, index) => (
+                  <article className="market-card" key={item.id}><FishArtwork item={item} /><span className="heart-button"><Icon name="heart" size={16} /></span><div><span className="rarity">{item.rarity}</span><h3>{item.species} <small>#{901 + item.id}</small></h3><div className="seller"><span className="seller-avatar">{["L", "M", "K", "T"][index]}</span><p>Được nuôi bởi <strong>@ocean{index + 1}</strong></p></div><div className="price-row"><span>Giá hiện tại<strong>{(0.018 + index * 0.007).toFixed(3)} ETH</strong></span><button onClick={() => setNotice("Hãy kết nối ví để nhận nuôi người bạn này.")}>Nhận nuôi</button></div></div></article>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
+
+      {fishModalOpen && (
+        <div className="modal-layer" role="dialog" aria-modal="true" aria-label={`Hồ sơ ${selectedFish.name}`}>
+          <button className="modal-backdrop" onClick={() => setFishModalOpen(false)} aria-label="Đóng" />
+          <article className="fish-modal">
+            <button className="modal-close" onClick={() => setFishModalOpen(false)} aria-label="Đóng"><Icon name="close" /></button>
+            <FishArtwork item={selectedFish} />
+            <div className="modal-content"><span className="rarity">{selectedFish.rarity}</span><h2>{selectedFish.name} <small>{selectedFish.token}</small></h2><p>{selectedFish.species} · Thế hệ Genesis</p><div className="nft-proof"><Icon name="shield" size={19} /><div><strong>NFT đã xác thực</strong><span>Polygon · {backendStatus === "online" ? "Dữ liệu từ backend" : "Demo local"}</span></div><Icon name="external" size={17} /></div><div className="trait-grid"><div><span>CẤP ĐỘ</span><strong>{selectedFish.level}</strong></div><div><span>THÂN THIẾT</span><strong>{selectedFish.bond}%</strong></div><div><span>XP</span><strong>{selectedFish.xp}</strong></div></div><button className="modal-primary" onClick={() => { setFishModalOpen(false); navigate("aquarium"); }}>Chăm {selectedFish.name} ngay <Icon name="arrow" size={17} /></button></div>
+          </article>
+        </div>
+      )}
+
+      {notice && <div className="toast"><span><Icon name="check" size={16} /></span>{notice}</div>}
+    </div>
   );
 }
