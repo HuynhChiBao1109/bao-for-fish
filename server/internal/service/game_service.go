@@ -12,6 +12,8 @@ import (
 
 var walletPattern = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 
+const demoWalletAddress = "0x000000000000000000000000000000000000ba04"
+
 type GameService struct {
 	repository *repository.GameRepository
 }
@@ -48,6 +50,17 @@ func (s *GameService) Connect(ctx context.Context, walletAddress, displayName st
 		return nil, err
 	}
 	return &ConnectResult{Snapshot: snapshot, Created: created}, nil
+}
+
+// DemoSnapshot returns a backend-backed sample world without requiring a
+// browser wallet. It uses an isolated player so demo reads never expose or
+// overwrite a connected wallet's real data.
+func (s *GameService) DemoSnapshot(ctx context.Context) (*model.GameSnapshot, error) {
+	player, _, err := s.repository.ConnectDemoPlayer(ctx, demoWalletAddress, "Alex")
+	if err != nil {
+		return nil, err
+	}
+	return s.repository.Snapshot(ctx, player.ID)
 }
 
 func (s *GameService) Snapshot(ctx context.Context, playerID uint) (*model.GameSnapshot, error) {

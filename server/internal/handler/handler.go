@@ -61,6 +61,15 @@ func (h *Handler) ConnectWallet(c *gin.Context) {
 	response.OK(c, result)
 }
 
+func (h *Handler) DemoBootstrap(c *gin.Context) {
+	result, err := h.service.DemoSnapshot(c.Request.Context())
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	response.OK(c, result)
+}
+
 func (h *Handler) Bootstrap(c *gin.Context) {
 	result, err := h.service.Snapshot(c.Request.Context(), playerID(c))
 	if err != nil {

@@ -139,6 +139,10 @@ export async function connectWalletSession(walletAddress: string, displayName = 
   return request<ConnectResult>(api.post("/session/wallet", { wallet_address: walletAddress, display_name: displayName }));
 }
 
+export async function getDemoBootstrap() {
+  return request<GameSnapshot>(api.get("/demo/bootstrap"));
+}
+
 export async function getBootstrap() {
   return request<GameSnapshot>(api.get("/bootstrap"));
 }

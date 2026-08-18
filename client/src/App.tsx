@@ -8,6 +8,7 @@ import {
   claimDailyRewards,
   connectWalletSession,
   getBootstrap,
+  getDemoBootstrap,
   savedWallet,
   saveAquarium,
   setAPIWallet,
@@ -48,6 +49,15 @@ function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) 
 }
 
 type Page = "home" | "aquarium" | "collection" | "market";
+type DataMode = "demo" | "real";
+
+const DATA_MODE_STORAGE_KEY = "bao-fish-data-mode";
+
+function savedDataMode(): DataMode {
+  const saved = window.localStorage.getItem(DATA_MODE_STORAGE_KEY);
+  if (saved === "demo" || saved === "real") return saved;
+  return savedWallet() ? "real" : "demo";
+}
 
 type Fish = {
   id: number;
@@ -255,9 +265,11 @@ export default function App() {
   const [decorDirty, setDecorDirty] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(() => savedWallet());
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
-  const [backendStatus, setBackendStatus] = useState<"demo" | "syncing" | "online">("demo");
+  const [dataMode, setDataMode] = useState<DataMode>(() => savedDataMode());
+  const [backendStatus, setBackendStatus] = useState<"demo" | "syncing" | "online" | "offline">("demo");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const autoSyncStarted = useRef(false);
+  const dataRequestID = useRef(0);
 
   const wellness = useMemo(() => Math.round((care.food + care.water + care.joy) / 3), [care]);
   const playerName = snapshot?.player.display_name ?? "Alex";
@@ -267,6 +279,7 @@ export default function App() {
   const dailyReward = dailyTasks.length ? dailyTasks.reduce((total, task) => total + task.reward_pearls, 0) : 12;
   const claimableTasks = dailyTasks.filter((task) => task.completed && !task.claimed).length;
   const ownedDecorationCodes = useMemo(() => new Set(snapshot?.inventory.map((item) => item.decoration.code) ?? []), [snapshot]);
+  const realDataEmpty = dataMode === "real" && backendStatus === "online" && snapshot !== null && snapshot.aquarium.fish.length === 0;
 
   const applySnapshot = useCallback((nextSnapshot: GameSnapshot) => {
     const mappedFish = nextSnapshot.aquarium.fish.map(mapAPIFish);
@@ -289,17 +302,56 @@ export default function App() {
     setClaimed(nextSnapshot.daily_tasks.length > 0 && nextSnapshot.daily_tasks.every((task) => task.claimed));
   }, []);
 
+  const applyLocalDemo = useCallback(() => {
+    setSnapshot(null);
+    setFish(fallbackFish);
+    setSelectedFish(fallbackFish[0]);
+    setCare(careState(fallbackFish[0]));
+    setDecor({ light: "aqua", plant: "kelp", toy: "hoop", bubbles: true });
+    setDecorDirty(false);
+    setClaimed(false);
+  }, []);
+
+  const showDemo = useCallback(async (silent = false) => {
+    const requestID = ++dataRequestID.current;
+    setDataMode("demo");
+    window.localStorage.setItem(DATA_MODE_STORAGE_KEY, "demo");
+    setBackendStatus("syncing");
+
+    try {
+      const demoSnapshot = await getDemoBootstrap();
+      if (requestID !== dataRequestID.current) return;
+      applySnapshot(demoSnapshot);
+      setBackendStatus("demo");
+      if (!silent) setNotice("Demo data loaded from the Bao for Fish API.");
+    } catch (error) {
+      if (requestID !== dataRequestID.current) return;
+      applyLocalDemo();
+      setBackendStatus("offline");
+      if (!silent) {
+        setNotice(error instanceof Error ? `${error.message} Local demo data is active.` : "Local demo data is active.");
+      }
+    }
+  }, [applyLocalDemo, applySnapshot]);
+
   const syncWallet = useCallback(async (address: string, silent = false) => {
+    const requestID = ++dataRequestID.current;
     setWalletAddress(address);
     setAPIWallet(address);
+    setDataMode("real");
+    window.localStorage.setItem(DATA_MODE_STORAGE_KEY, "real");
     setBackendStatus("syncing");
     try {
       const result = await connectWalletSession(address, "Alex");
+      if (requestID !== dataRequestID.current) return;
       applySnapshot(result.snapshot);
       setBackendStatus("online");
       if (!silent) setNotice(result.created ? "Your new aquarium is ready and synced with the backend!" : "Your data is synced with the backend.");
     } catch (error) {
-      setBackendStatus("demo");
+      if (requestID !== dataRequestID.current) return;
+      setDataMode("demo");
+      window.localStorage.setItem(DATA_MODE_STORAGE_KEY, "demo");
+      setBackendStatus("offline");
       setNotice(error instanceof Error ? `${error.message} Demo data is active.` : "The backend is not ready. Demo data is active.");
     }
   }, [applySnapshot]);
@@ -307,20 +359,20 @@ export default function App() {
   const disconnectWallet = useCallback(() => {
     setAPIWallet(null);
     setWalletAddress(null);
-    setSnapshot(null);
-    setBackendStatus("demo");
-    setFish(fallbackFish);
-    setSelectedFish(fallbackFish[0]);
-    setCare(careState(fallbackFish[0]));
     setNotice("Wallet disconnected. You are now in demo mode.");
-  }, []);
+    void showDemo(true);
+  }, [showDemo]);
 
   useEffect(() => {
     if (autoSyncStarted.current) return;
     autoSyncStarted.current = true;
     const address = savedWallet();
-    if (address) queueMicrotask(() => void syncWallet(address, true));
-  }, [syncWallet]);
+    if (savedDataMode() === "real" && address) {
+      queueMicrotask(() => void syncWallet(address, true));
+    } else {
+      queueMicrotask(() => void showDemo(true));
+    }
+  }, [showDemo, syncWallet]);
 
   useEffect(() => {
     if (!notice) return;
@@ -335,11 +387,28 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function switchDataMode(nextMode: DataMode) {
+    if (backendStatus === "syncing" || busyAction !== null) return;
+    if (nextMode === dataMode) {
+      if (nextMode === "demo" && backendStatus === "offline") void showDemo();
+      return;
+    }
+    if (nextMode === "demo") {
+      void showDemo();
+      return;
+    }
+    if (!walletAddress) {
+      setNotice("Connect your wallet first to view real data.");
+      return;
+    }
+    void syncWallet(walletAddress);
+  }
+
   async function careForFish(type: keyof typeof care) {
     const messages = { food: `${selectedFish.name} loved that meal! +12 fullness`, water: "The water is sparkling clean! +12 cleanliness", joy: `${selectedFish.name} loved that game! +12 happiness` };
     const action = { food: "feed", water: "clean", joy: "play" } as const;
 
-    if (backendStatus === "online" && walletAddress) {
+    if (dataMode === "real" && backendStatus === "online" && walletAddress) {
       try {
         setBusyAction(type);
         const updated = await careForFishAPI(selectedFish.id, action[type]);
@@ -380,7 +449,7 @@ export default function App() {
   }
 
   async function saveDecorSettings() {
-    if (backendStatus === "online" && snapshot) {
+    if (dataMode === "real" && backendStatus === "online" && snapshot) {
       try {
         setBusyAction("decorate");
         await saveAquarium(snapshot.aquarium.id, {
@@ -404,7 +473,7 @@ export default function App() {
   }
 
   async function claimReward() {
-    if (backendStatus === "online" && walletAddress) {
+    if (dataMode === "real" && backendStatus === "online" && walletAddress) {
       try {
         setBusyAction("claim");
         const result = await claimDailyRewards();
@@ -430,6 +499,7 @@ export default function App() {
   };
 
   const heading = pageTitles[page];
+  const backendLabel = backendStatus === "online" ? "API synced" : backendStatus === "syncing" ? "Syncing" : backendStatus === "demo" ? "Demo API" : "Local fallback";
 
   return (
     <div className="app-shell">
@@ -453,10 +523,11 @@ export default function App() {
 
         <div className="sidebar-card">
           <span className="sidebar-card-icon"><Icon name="sparkles" size={18} /></span>
-          <strong>{selectedFish.name}'s journey</strong>
-          <p>Keep caring to unlock a new form.</p>
-          <Progress value={selectedFish.bond} />
-          <small>{selectedFish.xp.toLocaleString("en-US")} XP · Bond {selectedFish.bond}%</small>
+          {realDataEmpty ? (
+            <><strong>Your aquarium is ready</strong><p>No NFT fish are synced for this wallet yet.</p></>
+          ) : (
+            <><strong>{selectedFish.name}'s journey</strong><p>Keep caring to unlock a new form.</p><Progress value={selectedFish.bond} /><small>{selectedFish.xp.toLocaleString("en-US")} XP · Bond {selectedFish.bond}%</small></>
+          )}
         </div>
 
         <div className="sidebar-footer">
@@ -470,7 +541,11 @@ export default function App() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <div className="mobile-brand">BAO <span>for Fish</span></div>
-          <div className={`network-pill backend-pill backend-pill--${backendStatus}`}><i /> {backendStatus === "online" ? "API synced" : backendStatus === "syncing" ? "Syncing" : "Local demo"} <span>•</span> Polygon</div>
+          <div className="data-mode-switch" role="group" aria-label="Choose the aquarium data source">
+            <button className={dataMode === "demo" ? "active" : ""} onClick={() => switchDataMode("demo")} disabled={backendStatus === "syncing" || busyAction !== null}>Demo</button>
+            <button className={dataMode === "real" ? "active" : ""} onClick={() => switchDataMode("real")} disabled={backendStatus === "syncing" || busyAction !== null}>Real data</button>
+          </div>
+          <div className={`network-pill backend-pill backend-pill--${backendStatus}`}><i /> {backendLabel} <span>•</span> Polygon</div>
           <button className="notification" aria-label="Notifications"><Icon name="bell" /><i /></button>
           <WalletButton address={walletAddress} syncing={backendStatus === "syncing"} onConnected={syncWallet} onDisconnected={disconnectWallet} onError={setNotice} />
         </header>
@@ -481,7 +556,15 @@ export default function App() {
             {page === "collection" && <button className="secondary-button"><Icon name="external" size={17} /> View on blockchain</button>}
           </header>
 
-          {page === "home" && (
+          {realDataEmpty && (
+            <section className="real-data-empty card">
+              <span><Icon name="aquarium" size={28} /></span>
+              <div><small>REAL DATA CONNECTED</small><h2>No NFT fish found</h2><p>This wallet is synced with the backend, but its aquarium is empty. Switch to Demo to explore the full experience.</p></div>
+              <button className="secondary-button" onClick={() => void showDemo()}><Icon name="sparkles" size={16} /> View demo</button>
+            </section>
+          )}
+
+          {page === "home" && !realDataEmpty && (
             <>
               <section className="dashboard-grid">
                 <article className="hero-card">
@@ -557,7 +640,7 @@ export default function App() {
             </>
           )}
 
-          {page === "aquarium" && (
+          {page === "aquarium" && !realDataEmpty && (
             <section className="aquarium-layout">
               <AquariumWorld
                 decor={decor}
@@ -646,9 +729,9 @@ export default function App() {
             </section>
           )}
 
-          {page === "collection" && (
+          {page === "collection" && !realDataEmpty && (
             <section className="collection-section">
-              <div className="collection-toolbar"><div className="search-box"><Icon name="search" size={18} /><input placeholder="Search by name or NFT ID" /></div><button className="filter-button"><Icon name="filter" size={17} /> All rarities</button><div className="collection-stat"><span>{fish.length}</span> NFT · <strong>{backendStatus === "online" ? "Synced" : "Demo"}</strong></div></div>
+              <div className="collection-toolbar"><div className="search-box"><Icon name="search" size={18} /><input placeholder="Search by name or NFT ID" /></div><button className="filter-button"><Icon name="filter" size={17} /> All rarities</button><div className="collection-stat"><span>{fish.length}</span> NFT · <strong>{dataMode === "real" ? "Synced" : "Demo"}</strong></div></div>
               <div className="collection-grid">
                 {fish.map((item) => (
                   <button className="collection-card" key={item.id} onClick={() => openFish(item)}>
@@ -660,7 +743,7 @@ export default function App() {
             </section>
           )}
 
-          {page === "market" && (
+          {page === "market" && !realDataEmpty && (
             <section className="market-section">
               <div className="market-banner"><div><span className="eyebrow">SUMMER COLLECTION</span><h2>Creatures from<br />Moonlight Bay</h2><p>Only 200 companions, each with a one-of-a-kind pattern.</p><button onClick={() => setNotice("You have been added to the waitlist!")}>Explore collection <Icon name="arrow" size={17} /></button></div><span className="market-fish">🐠</span><i className="orb orb--one"/><i className="orb orb--two"/></div>
               <div className="section-heading market-title"><div><span className="eyebrow">TRENDING NOW</span><h2>Meet a new companion</h2></div><div className="market-tabs"><button className="active">Featured</button><button>Newly hatched</button><button>Best value</button></div></div>
@@ -674,13 +757,13 @@ export default function App() {
         </div>
       </main>
 
-      {fishModalOpen && (
+      {fishModalOpen && !realDataEmpty && (
         <div className="modal-layer" role="dialog" aria-modal="true" aria-label={`${selectedFish.name} profile`}>
           <button className="modal-backdrop" onClick={() => setFishModalOpen(false)} aria-label="Close" />
           <article className="fish-modal">
             <button className="modal-close" onClick={() => setFishModalOpen(false)} aria-label="Close"><Icon name="close" /></button>
             <FishArtwork item={selectedFish} />
-            <div className="modal-content"><span className="rarity">{selectedFish.rarity}</span><h2>{selectedFish.name} <small>{selectedFish.token}</small></h2><p>{selectedFish.species} · Genesis Generation</p><div className="nft-proof"><Icon name="shield" size={19} /><div><strong>Verified NFT</strong><span>Polygon · {backendStatus === "online" ? "Backend data" : "Local demo"}</span></div><Icon name="external" size={17} /></div><div className="trait-grid"><div><span>LEVEL</span><strong>{selectedFish.level}</strong></div><div><span>BOND</span><strong>{selectedFish.bond}%</strong></div><div><span>XP</span><strong>{selectedFish.xp}</strong></div></div><button className="modal-primary" onClick={() => { setFishModalOpen(false); navigate("aquarium"); }}>Care for {selectedFish.name} <Icon name="arrow" size={17} /></button></div>
+            <div className="modal-content"><span className="rarity">{selectedFish.rarity}</span><h2>{selectedFish.name} <small>{selectedFish.token}</small></h2><p>{selectedFish.species} · Genesis Generation</p><div className="nft-proof"><Icon name="shield" size={19} /><div><strong>Verified NFT</strong><span>Polygon · {dataMode === "real" ? "Backend data" : "Demo data"}</span></div><Icon name="external" size={17} /></div><div className="trait-grid"><div><span>LEVEL</span><strong>{selectedFish.level}</strong></div><div><span>BOND</span><strong>{selectedFish.bond}%</strong></div><div><span>XP</span><strong>{selectedFish.xp}</strong></div></div><button className="modal-primary" onClick={() => { setFishModalOpen(false); navigate("aquarium"); }}>Care for {selectedFish.name} <Icon name="arrow" size={17} /></button></div>
           </article>
         </div>
       )}

@@ -14,6 +14,7 @@ func New(h *handler.Handler, repository *repository.GameRepository, frontendURL 
 
 	api := router.Group("/api/v1")
 	api.GET("/health", h.Health)
+	api.GET("/demo/bootstrap", h.DemoBootstrap)
 	api.POST("/session/wallet", h.ConnectWallet)
 
 	protected := api.Group("")

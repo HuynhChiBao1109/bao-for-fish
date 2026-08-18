@@ -38,6 +38,11 @@ func TestWalletBootstrapCareAndDecorateFlow(t *testing.T) {
 	}
 	router := route.New(handler.New(service.New(repo), db), repo, "http://localhost:5173")
 
+	demo := request(router, http.MethodGet, "/api/v1/demo/bootstrap", "", "")
+	if demo.Code != http.StatusOK || !strings.Contains(demo.Body.String(), `"display_name":"Alex"`) || !strings.Contains(demo.Body.String(), `"fish"`) {
+		t.Fatalf("demo response: status=%d body=%s", demo.Code, demo.Body.String())
+	}
+
 	connect := request(router, http.MethodPost, "/api/v1/session/wallet", `{"wallet_address":"`+wallet+`","display_name":"Alex"}`, "")
 	if connect.Code != http.StatusCreated || !strings.Contains(connect.Body.String(), `"success":true`) {
 		t.Fatalf("connect response: status=%d body=%s", connect.Code, connect.Body.String())
@@ -67,6 +72,28 @@ func TestWalletBootstrapCareAndDecorateFlow(t *testing.T) {
 	decor := request(router, http.MethodPatch, decorPath, `{"light_theme":"moon","plant_theme":"coral","toy_theme":"castle"}`, wallet)
 	if decor.Code != http.StatusOK || !strings.Contains(decor.Body.String(), `"light_theme":"moon"`) {
 		t.Fatalf("decorate response: status=%d body=%s", decor.Code, decor.Body.String())
+	}
+}
+
+func TestDemoBootstrapIsAvailableWhenWalletDemoSeedingIsDisabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	if err := database.Migrate(db); err != nil {
+		t.Fatalf("migrate database: %v", err)
+	}
+
+	repo := repository.New(db, "", false)
+	if err := repo.SeedCatalog(context.Background()); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	router := route.New(handler.New(service.New(repo), db), repo, "http://localhost:5173")
+
+	demo := request(router, http.MethodGet, "/api/v1/demo/bootstrap", "", "")
+	if demo.Code != http.StatusOK || !strings.Contains(demo.Body.String(), `"name":"Bao"`) {
+		t.Fatalf("demo response: status=%d body=%s", demo.Code, demo.Body.String())
 	}
 }
 

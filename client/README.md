@@ -1,4 +1,29 @@
-# React + TypeScript + Vite
+# Bao for Fish client
+
+React + TypeScript frontend for the Bao for Fish aquarium.
+
+## Run locally
+
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+`VITE_API_URL` must point to the backend API root, for example
+`http://localhost:8080/api/v1`.
+
+## Data modes
+
+- **Demo** loads `GET /demo/bootstrap` without requiring a wallet. If the API
+  is unavailable, the client keeps working with its bundled demo snapshot.
+- **Real data** connects MetaMask, creates/restores a wallet session, and loads
+  the protected bootstrap API. Care, aquarium, and reward changes are then
+  persisted by the backend.
+
+The selected mode and connected wallet are remembered in local storage.
+
+## Vite notes
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

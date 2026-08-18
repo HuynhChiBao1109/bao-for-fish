@@ -10,7 +10,7 @@ Copy-Item .env.example .env
 go run ./cmd/server
 ```
 
-The server runs at `http://localhost:8080` by default. With `AUTO_MIGRATE=true`, GORM creates the schema automatically. `SEED_DEMO_DATA=true` creates four NFT fish and a starter decoration inventory for each new player.
+The server runs at `http://localhost:8080` by default. With `AUTO_MIGRATE=true`, GORM creates the schema automatically. `SEED_DEMO_DATA=true` creates four NFT fish and a starter decoration inventory for each new player. The isolated `/demo/bootstrap` player is always seeded, so the frontend demo remains available when wallet seeding is disabled.
 
 ## Prototype authentication
 
@@ -39,6 +39,7 @@ This header-based flow is intended for the FE integration stage. Before producti
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/health` | Check the API and PostgreSQL health |
+| `GET` | `/api/v1/demo/bootstrap` | Load the isolated demo aquarium without a wallet |
 | `POST` | `/api/v1/session/wallet` | Create or restore a player from a wallet |
 | `GET` | `/api/v1/bootstrap` | Load the player, aquarium, NFT fish, inventory, and tasks |
 | `GET` | `/api/v1/fish` | List the wallet's NFT fish |

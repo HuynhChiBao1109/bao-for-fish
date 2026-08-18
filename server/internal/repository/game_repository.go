@@ -52,6 +52,17 @@ func (r *GameRepository) SeedCatalog(ctx context.Context) error {
 }
 
 func (r *GameRepository) ConnectPlayer(ctx context.Context, walletAddress, displayName string) (*model.Player, bool, error) {
+	return r.connectPlayer(ctx, walletAddress, displayName, r.seedDemoData)
+}
+
+// ConnectDemoPlayer creates the isolated player used by the public demo
+// bootstrap endpoint. Demo content is always seeded for this player, even
+// when real wallet sessions have SEED_DEMO_DATA disabled.
+func (r *GameRepository) ConnectDemoPlayer(ctx context.Context, walletAddress, displayName string) (*model.Player, bool, error) {
+	return r.connectPlayer(ctx, walletAddress, displayName, true)
+}
+
+func (r *GameRepository) connectPlayer(ctx context.Context, walletAddress, displayName string, seedDemoData bool) (*model.Player, bool, error) {
 	walletAddress = strings.ToLower(strings.TrimSpace(walletAddress))
 	requestedName := strings.TrimSpace(displayName)
 	initialName := requestedName
@@ -77,7 +88,7 @@ func (r *GameRepository) ConnectPlayer(ctx context.Context, walletAddress, displ
 			player.DisplayName = requestedName
 		}
 
-		return r.ensurePlayerWorld(tx, &player)
+		return r.ensurePlayerWorld(tx, &player, seedDemoData)
 	})
 	if err != nil {
 		return nil, false, err
@@ -368,7 +379,7 @@ func (r *GameRepository) ClaimDailyRewards(ctx context.Context, playerID uint) (
 	return tasks, reward, err
 }
 
-func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) error {
+func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player, seedDemoData bool) error {
 	var aquarium model.Aquarium
 	if err := tx.Where("player_id = ?", player.ID).
 		Attrs(model.Aquarium{
@@ -383,7 +394,7 @@ func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) er
 	if err := tx.Model(&model.FishNFT{}).Where("owner_id = ?", player.ID).Count(&fishCount).Error; err != nil {
 		return err
 	}
-	if r.seedDemoData {
+	if seedDemoData {
 		seedFish := []model.FishNFT{
 			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 183), ContractAddress: r.contractAddress, ChainID: 137, Name: "Bao", Species: "Cloudscale Fish", Rarity: "legendary", Color: "#d6f6ef", Accent: "#54bfae", Level: 12, XP: 1120, Hunger: 76, Cleanliness: 92, Happiness: 84, Bond: 72, InTank: true},
 			{AquariumID: aquarium.ID, OwnerID: player.ID, TokenID: tokenID(player.ID, 247), ContractAddress: r.contractAddress, ChainID: 137, Name: "Cloud", Species: "Azurefin Fish", Rarity: "epic", Color: "#dcecff", Accent: "#679fe5", Level: 8, XP: 720, Hunger: 81, Cleanliness: 88, Happiness: 79, Bond: 64, InTank: true},
@@ -405,7 +416,7 @@ func (r *GameRepository) ensurePlayerWorld(tx *gorm.DB, player *model.Player) er
 		}
 	}
 
-	if r.seedDemoData {
+	if seedDemoData {
 		var catalog []model.Decoration
 		if err := tx.Find(&catalog).Error; err != nil {
 			return err
