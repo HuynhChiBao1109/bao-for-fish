@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import heroArtwork from "./assets/bao-fish-hero.png";
 import WalletButton from "./components/WalletButton";
@@ -14,6 +17,8 @@ import {
   setAPIWallet,
 } from "./services/gameApi";
 import type { APIFishNFT, GameSnapshot } from "./services/gameApi";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const icons = {
   home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></>,
@@ -249,6 +254,7 @@ function AquariumWorld({ decor, items, selected, onSelect, onDecorate }: { decor
 }
 
 export default function App() {
+  const appShellRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<Page>(() => {
     const hash = window.location.hash.replace("#", "");
     return (["home", "aquarium", "collection", "market"] as Page[]).includes(hash as Page) ? hash as Page : "home";
@@ -501,8 +507,55 @@ export default function App() {
   const heading = pageTitles[page];
   const backendLabel = backendStatus === "online" ? "API synced" : backendStatus === "syncing" ? "Syncing" : backendStatus === "demo" ? "Demo API" : "Local fallback";
 
+  useGSAP(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    const context = gsap.matchMedia();
+
+    context.add("(min-width: 981px)", () => {
+      gsap.utils.toArray<HTMLElement>(".gsap-media").forEach((media) => {
+        gsap.fromTo(media, { scale: 0.86, opacity: 0.45 }, {
+          scale: 1,
+          opacity: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: media,
+            start: "top 92%",
+            end: "bottom 24%",
+            scrub: 0.8,
+          },
+        });
+      });
+
+      const journey = appShellRef.current?.querySelector(".journey-section");
+      const sticky = journey?.querySelector(".journey-sticky");
+      if (journey && sticky) {
+        ScrollTrigger.create({
+          trigger: journey,
+          start: "top 92px",
+          end: "bottom bottom-=120",
+          pin: sticky,
+          pinSpacing: false,
+        });
+      }
+    });
+
+    gsap.utils.toArray<HTMLElement>(".motion-reveal").forEach((element) => {
+      gsap.from(element, {
+        y: 34,
+        opacity: 0,
+        duration: 0.9,
+        ease: "power3.out",
+        scrollTrigger: { trigger: element, start: "top 90%", once: true },
+      });
+    });
+
+    return () => context.revert();
+  }, { scope: appShellRef, dependencies: [page], revertOnUpdate: true });
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell app-shell--${page}`} ref={appShellRef}>
       <aside className={`sidebar ${mobileMenuOpen ? "sidebar--open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><span>ბ</span><i /></div>
@@ -537,7 +590,7 @@ export default function App() {
 
       {mobileMenuOpen && <button className="menu-backdrop" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" />}
 
-      <main className="main-content">
+      <main className="main-content overflow-safe">
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <div className="mobile-brand">BAO <span>for Fish</span></div>
@@ -551,10 +604,10 @@ export default function App() {
         </header>
 
         <div className="page-content">
-          <header className="page-heading">
+          {page !== "home" && <header className={`page-heading page-heading--${page}`}>
             <div><span className="eyebrow">{heading.eyebrow}</span><h1>{heading.title}</h1><p>{heading.description}</p></div>
             {page === "collection" && <button className="secondary-button"><Icon name="external" size={17} /> View on blockchain</button>}
-          </header>
+          </header>}
 
           {realDataEmpty && (
             <section className="real-data-empty card">
@@ -566,14 +619,14 @@ export default function App() {
 
           {page === "home" && !realDataEmpty && (
             <>
-              <section className="dashboard-grid">
-                <article className="hero-card">
+              <section className="dashboard-grid motion-reveal">
+                <article className="hero-card gsap-media">
                   <img src={heroArtwork} alt="Bao swimming through a glowing coral garden" />
                   <div className="hero-shade" />
                   <div className="hero-copy">
-                    <span className="live-badge"><i /> BAO IS AWAKE</span>
-                    <h2>A little world,<br />all your own.</h2>
-                    <p>Care, grow, and create a one-of-a-kind story together on the blockchain.</p>
+                    <span className="live-badge"><i /> {selectedFish.name} is awake</span>
+                    <h2>A little world <span className="hero-inline-image" aria-hidden="true" /> all your own.</h2>
+                    <p>Care, grow, and shape a one-of-a-kind story together, secured on-chain.</p>
                     <div className="hero-actions">
                       <button className="light-button" onClick={() => navigate("aquarium")}>Enter aquarium <Icon name="arrow" size={17} /></button>
                       <button className="glass-button" onClick={() => openFish(selectedFish)}>NFT profile</button>
@@ -594,10 +647,21 @@ export default function App() {
                     <div><span className="metric-icon metric-icon--joy"><Icon name="heart" size={17} /></span><span><strong>Happiness</strong><Progress value={care.joy} color="#df8290" /></span><b>{care.joy}%</b></div>
                   </div>
                 </article>
+
+                <article className="daily-card card">
+                  <div className="section-heading"><div><span className="eyebrow">Daily treasure</span><h2>Care daily, earn rewards</h2></div><span className="streak">5 day streak</span></div>
+                  <div className="daily-reward"><span className="pearl">P</span><div><strong>{dailyReward} pearls</strong><p>Complete {completedTasks}/{dailyTasks.length || 3} tasks</p></div><button className={claimed ? "claimed" : ""} disabled={claimed || busyAction === "claim" || (backendStatus === "online" && claimableTasks === 0)} onClick={claimReward}>{busyAction === "claim" ? "Claiming..." : claimed ? "Claimed" : "Claim reward"}</button></div>
+                  <div className="daily-progress"><span style={{ width: `${Math.round((completedTasks / (dailyTasks.length || 3)) * 100)}%` }} /></div>
+                  <small>Refreshes in 08:42:16</small>
+                </article>
               </section>
 
-              <section className="journey-section">
-                <div className="section-heading"><div><span className="eyebrow">THE EXPERIENCE</span><h2>A journey of growing together</h2></div><button className="text-button">View roadmap <Icon name="arrow" size={16} /></button></div>
+              <div className="ocean-marquee" aria-label="Core aquarium features">
+                <div><span>Living companions</span><i /> <span>On-chain stories</span><i /> <span>Daily rituals</span><i /> <span>Rare evolutions</span><i /> <span>Living companions</span><i /> <span>On-chain stories</span><i /> <span>Daily rituals</span><i /> <span>Rare evolutions</span></div>
+              </div>
+
+              <section className="journey-section motion-reveal">
+                <div className="section-heading journey-sticky"><div><span className="eyebrow">Grow together</span><h2>Every ritual becomes part of the story.</h2><p>Care builds trust. Trust unlocks evolution. Every milestone stays connected to your companion.</p></div><button className="text-button">View roadmap <Icon name="arrow" size={16} /></button></div>
                 <div className="journey-track">
                   {[
                     { step: "01", title: "Receive an egg", copy: "Choose your first companion", done: true },
@@ -614,7 +678,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="lower-grid">
+              <section className="lower-grid motion-reveal">
                 <article className="friends-card card">
                   <div className="section-heading"><div><span className="eyebrow">YOUR COMPANIONS</span><h2>Your aquarium</h2></div><button className="text-button" onClick={() => navigate("collection")}>View all <Icon name="arrow" size={16} /></button></div>
                   <div className="fish-row">
@@ -630,12 +694,14 @@ export default function App() {
                   </div>
                 </article>
 
-                <article className="daily-card card">
-                  <div className="section-heading"><div><span className="eyebrow">DAILY TREASURE</span><h2>Care daily, earn rewards</h2></div><span className="streak">🔥 5 days</span></div>
-                  <div className="daily-reward"><span className="pearl">◉</span><div><strong>{dailyReward} pearls</strong><p>Complete {completedTasks}/{dailyTasks.length || 3} tasks</p></div><button className={claimed ? "claimed" : ""} disabled={claimed || busyAction === "claim" || (backendStatus === "online" && claimableTasks === 0)} onClick={claimReward}>{busyAction === "claim" ? "Claiming..." : claimed ? "Claimed" : "Claim reward"}</button></div>
-                  <div className="daily-progress"><span style={{ width: `${Math.round((completedTasks / (dailyTasks.length || 3)) * 100)}%` }} /></div>
-                  <small>Refreshes in 08:42:16</small>
-                </article>
+              </section>
+
+              <section className="keeper-stories motion-reveal" aria-label="Stories from ocean keepers">
+                <div className="story-portraits" aria-hidden="true">
+                  {fish.slice(0, 3).map((item) => <span key={item.id} style={{ background: item.color }}>{item.name.slice(0, 1)}</span>)}
+                </div>
+                <blockquote>“The quiet five minutes I spend with {selectedFish.name} each morning have become the best part of my day.”</blockquote>
+                <div><span>Alex, Ocean Keeper</span><div><button onClick={() => setNotice("Previous keeper story")} aria-label="Previous story">←</button><button onClick={() => setNotice("Next keeper story")} aria-label="Next story">→</button></div></div>
               </section>
             </>
           )}

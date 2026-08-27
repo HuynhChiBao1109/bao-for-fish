@@ -62,7 +62,7 @@ export default function WalletButton({ address, syncing = false, onConnected, on
 
   return (
     <button className={`wallet-button ${address ? "wallet-button--connected" : ""}`} onClick={connect} disabled={loading} title={address ?? "Connect MetaMask"}>
-      <span className="wallet-icon" aria-hidden="true">◇</span>
+      <span className="wallet-icon" aria-hidden="true" />
       <span>{loading ? "Syncing..." : address ? `${address.slice(0, 5)}...${address.slice(-4)}` : "Connect wallet"}</span>
       {address && <i />}
     </button>
