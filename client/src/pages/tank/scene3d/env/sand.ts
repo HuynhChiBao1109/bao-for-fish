@@ -191,8 +191,8 @@ export function createSand(shared: Shared, renderer: WebGLRenderer, firstDims: T
         vec4 leaf = uShade[slot];
         envShade *= 1.0 - leaf.w * (1.0 - smoothstep(0.5, 1.2, length(sandPoint.xz - leaf.xy) / leaf.z));
       }
-      // With the lamp off only the room's cool dimness reaches it.
-      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.86, 1.0), diffuseColor.rgb, 0.25 + 0.75 * uLit);
+      // With the lamp off only the room's cool dimness reaches it: pale sand still shows, as the lightest thing in the box.
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 1.42, 1.7), diffuseColor.rgb, 0.25 + 0.75 * uLit);
       diffuseColor.rgb *= sandLight * mix(1.0, envShade, 0.6 * uLit);
     }`,
   });

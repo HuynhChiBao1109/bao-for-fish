@@ -158,7 +158,9 @@ export function createSkinMaterial(options: SkinOptions, uniforms: SwimUniforms 
         /* glsl */ `
         #include <map_fragment>
         float fishSpeck = uSkin.x > 0.0 ? fishIch(vRest) * uSkin.x : 0.0;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 0.94), fishSpeck);
+        // White spots would vanish on pale skin, so there they turn a dull grey instead.
+        float fishPale = smoothstep(0.55, 0.85, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.97, 0.94), vec3(0.6, 0.66, 0.66), fishPale), fishSpeck);
         `,
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, fishSpeck);")
@@ -168,8 +170,8 @@ export function createSkinMaterial(options: SkinOptions, uniforms: SwimUniforms 
         #include <lights_physical_fragment>
         // Wet skin under water shines where the lamp strikes it but has none of the mirror glare a wet thing has in air:
         // without this every fish wears a pale outline of reflected water.
-        material.specularF90 *= 0.4;
-        material.clearcoatF0 = vec3(0.07 + 0.05 * uSkin.y) * (1.0 - fishSpeck);
+        material.specularF90 *= 0.4 + 0.3 * uSkin.y;
+        material.clearcoatF0 = vec3(0.07 + 0.07 * uSkin.y) * (1.0 - fishSpeck);
         material.clearcoatF90 = 0.2;
         `,
       )
@@ -184,7 +186,7 @@ export function createSkinMaterial(options: SkinOptions, uniforms: SwimUniforms 
           float fishFacing = saturate(dot(normal, normalize(vViewPosition)));
           vec3 fishPearl = 0.5 + 0.5 * cos(6.2832 * (fishFacing * 1.3 + vMapUv.x * 1.2 + vMapUv.y * 0.4 + vec3(0.0, 0.33, 0.67)));
           float fishTurned = pow(1.0 - fishFacing, 1.5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.86 + 0.28 * fishPearl) + 0.06 * fishPearl, uSkin.y * (0.3 + 0.6 * fishTurned));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.8 + 0.4 * fishPearl) + 0.1 * fishPearl, uSkin.y * (0.5 + 0.5 * fishTurned));
         }
         `,
       );

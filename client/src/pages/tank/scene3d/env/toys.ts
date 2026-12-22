@@ -129,14 +129,18 @@ function woodTexture(): Texture {
 
 // --------------------------------------------------------------------- Hoop
 
-/** The ring is turned a little toward the keeper so it reads as a ring, while fish still pass through it swimming along x. */
-const HOOP = { radius: 1.37, tube: 0.115, yaw: 0.36 };
+/**
+ * The ring is turned a little toward the keeper so it reads as a ring, while
+ * fish still pass through it swimming along x. Seen along x the opening is
+ * narrowed by the turn: (radius - tube) * cos(yaw) is just over 1.2.
+ */
+const HOOP = { radius: 1.4, tube: 0.115, yaw: 0.36 };
 
 function buildHoop(builder: Builder, dims: TankDims): Built {
   const x = toyX(dims);
   const z = -4.2;
   const ground = floorHeight(x, z, dims);
-  const centre = ground + 0.26 + HOOP.radius + HOOP.tube;
+  const centre = ground + 0.23 + HOOP.radius + HOOP.tube;
   const rose = new Color("#c4695d");
   const worn = new Color("#dd9a86");
   const dusk = new Color("#6b4a52");
@@ -156,7 +160,7 @@ function buildHoop(builder: Builder, dims: TankDims): Built {
     out.copy(slate).multiplyScalar(0.8 + 0.5 * clamp((point.y - ground) / 0.2, 0, 1));
   });
 
-  return { spot: { x, y: centre, z }, obstacles: [], clearing: { x, z, radius: 1.45 }, roughness: 0.5, map: null };
+  return { spot: { x, y: centre, z }, obstacles: [], clearing: { x, z, radius: 1.5 }, roughness: 0.5, map: null };
 }
 
 // ------------------------------------------------------------------- Castle
