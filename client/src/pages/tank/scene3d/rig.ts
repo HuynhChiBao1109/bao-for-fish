@@ -197,10 +197,10 @@ export class Rig {
           vec3 colour = mix(uDeep, uMid, smoothstep(-0.9, 0.05, h));
           colour = mix(colour, uTop, smoothstep(0.0, 0.75, h));
           // The floor's pale bounce.
-          colour += uSand * uMid * 0.6 * smoothstep(-0.15, -1.0, h);
+          colour += uSand * uMid * 0.6 * (1.0 - smoothstep(-1.0, -0.15, h));
           // The lamp: a long bright bar over the tank, seen through the surface.
-          float along = smoothstep(0.95, 0.2, abs(dir.x));
-          float across = smoothstep(0.42, 0.0, abs(dir.z - 0.18));
+          float along = 1.0 - smoothstep(0.2, 0.95, abs(dir.x));
+          float across = 1.0 - smoothstep(0.0, 0.42, abs(dir.z - 0.18));
           colour += uKey * 9.0 * along * across * smoothstep(0.55, 0.9, h);
           gl_FragColor = vec4(colour, 1.0);
         }

@@ -15,6 +15,7 @@ Environment (`.env`, all optional): `VITE_API_URL` (default `http://localhost:40
 Chain settings (network, contract address) come from the server's `GET /chain/config`, not from the client build.
 
 Open `/kit` for the design kit: every shared component on one page, no server needed.
+Open `/lab.html` (dev server only, not part of the build) for the 3D lab: the live tank and its fish on their own, set up from the address bar. The options are listed at the top of `src/pages/tank/scene3d/lab/tankLab.ts` and `fishLab.ts`.
 
 ## Structure
 
@@ -30,6 +31,7 @@ Open `/kit` for the design kit: every shared component on one page, no server ne
 | `src/fish/` | FishSprite (the one fish renderer), EggSprite, FishPlate, FishTile, FishRow, FishPickerDialog, ItemIcon, tags, labels, `useCare`. |
 | `src/shell/` | AppShell (navigation rail, water vitals strip, wallet button, toasts) and PageHeader. |
 | `src/pages/<name>/` | One folder per page with its own `*.module.css`. |
+| `src/pages/tank/scene3d/` | The live tank in 3D (three.js, loaded on demand): `contract.ts` (world space and what the parts agree on), `view.ts` (renderer, loop, depth for the swim model), `camera.ts` (the off-axis window), `rig.ts` (light and water), `fish/` (one fish from its look), `env/` (glass, sand, plants, ornaments, equipment), `lab/` (the dev page). |
 
 ## How data flows
 
@@ -49,6 +51,7 @@ The idea: a dim room with one lit tank. Chrome is matte deep-water teal; the onl
 - Motion answers an action (a dialog opening, a meter filling). Nothing outside the tank moves by itself; inside it, the fish swim and the water breathes (bubbles, light, plants). `prefers-reduced-motion` stills all of it.
 - An action that goes somewhere is a link, not a button: use `ButtonLink` (`to` for a page, `href` for another site) so it can be opened in a new tab.
 - A form inside a `Dialog` marks its first field with `autoFocusInDialog`. A page that needs a different `FishPlate` size sets `--plate-height` / `--plate-width` on its own class.
-- Every fish is drawn by `FishSprite` from `fish.look`. Do not draw fish any other way.
+- Every fish is drawn from `fish.look`, and from the silhouettes in `fish/shapes.ts`: `FishSprite` on cards, lists and the NFT picture, the 3D actor of `scene3d/fish` in the live tank. A fish must be the same animal everywhere, so do not draw fish any other way and do not change one renderer without the other.
+- The tank is a box of water behind the stage (`TankStage`): its front pane is the stage, and the view shifts as the keeper looks around. A browser without WebGL 2 gets the same tank in flat layers (`Stage2D`), so anything the tank shows must exist in both.
 - Copy: sentence case, plain verbs, the keeper's vocabulary ("Change water", "Quarantine", "Hatchery"). A button says what it does and the toast repeats the same verb. Errors say what happened and how to fix it. Empty screens say what belongs there and offer the next step. No all-caps labels, no eyebrow labels above headings, no emoji.
 - Every page must work from 360 px wide, keep visible keyboard focus, and handle loading, empty and error states.

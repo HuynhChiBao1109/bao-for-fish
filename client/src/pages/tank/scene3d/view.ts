@@ -12,7 +12,7 @@
  * ornaments and turns its whole body through the water when it changes
  * direction.
  */
-import { CircleGeometry, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, MeshStandardMaterial, NeutralToneMapping, Object3D, OneMinusSrcColorFactor, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, ZeroFactor } from "three";
+import { CircleGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, MeshStandardMaterial, NeutralToneMapping, Object3D, OneFactor, OneMinusSrcColorFactor, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, ZeroFactor } from "three";
 
 import type { DiseaseCode, FishLook } from "../../../api/types";
 import { layerOf, SCENE, SwimEngine, trait } from "../swim";
@@ -583,15 +583,20 @@ export class TankView {
         varying vec2 vAt;
         varying float vStrength;
         void main() {
-          float fall = smoothstep(1.0, 0.15, length(vAt));
+          float fall = 1.0 - smoothstep(0.15, 1.0, length(vAt));
           gl_FragColor = vec4(vec3(vStrength * fall * fall), 1.0);
         }
       `,
+      // The disc is laid flat from the xy plane, which turns its faces downward.
+      side: DoubleSide,
       transparent: true,
       depthWrite: false,
       blending: CustomBlending,
       blendSrc: ZeroFactor,
       blendDst: OneMinusSrcColorFactor,
+      // Leave the canvas opaque: without this the patch would also thin out its alpha.
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
