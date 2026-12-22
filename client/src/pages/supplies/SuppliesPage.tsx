@@ -6,7 +6,7 @@ import { getShop } from "../../api/client";
 import PageHeader from "../../shell/PageHeader";
 import { useCatalog, useSnapshot } from "../../state/store";
 import { useResource } from "../../state/useResource";
-import { Button, EmptyState, InlineError, Panel, Pearls, Skeleton, Tabs } from "../../ui";
+import { Button, EmptyState, InlineError, Panel, Skeleton, Tabs } from "../../ui";
 import { DEFAULT_SHELF, groupByShelf, isShelfId, itemFacts, SHELVES } from "./shelves";
 import type { ShelfId } from "./shelves";
 import ShopRow from "./ShopRow";
@@ -46,12 +46,6 @@ export default function SuppliesPage() {
       <PageHeader
         title="Supplies"
         lede={`Food, medicine, equipment, decor and eggs, all paid for with pearls.${restock ? ` ${restock}` : ""}`}
-        actions={
-          <p className={styles.balance}>
-            Your pearls
-            <Pearls amount={snapshot.player.pearls} />
-          </p>
-        }
       />
 
       <div className={styles.layout}>

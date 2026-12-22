@@ -10,8 +10,7 @@ import type { Care } from "../../fish/useCare";
 import { timeAgo } from "../../lib/format";
 import { useCatalog, useSnapshot } from "../../state/store";
 import { useNow } from "../../state/useResource";
-import { Button, Meter, Panel, Select, Tag } from "../../ui";
-import LinkButton from "./LinkButton";
+import { Button, ButtonLink, Meter, Panel, Select, Tag } from "../../ui";
 import { nextStage } from "./profile";
 import styles from "./profile.module.css";
 
@@ -88,9 +87,9 @@ export default function ConditionPanel({ fish, care }: { fish: Fish; care: Care 
               </>
             ) : (
               <>
-                <LinkButton to="/supplies" icon={<Pill size={16} aria-hidden="true" />}>
+                <ButtonLink to="/supplies" icon={<Pill size={16} aria-hidden="true" />}>
                   Buy medicine
-                </LinkButton>
+                </ButtonLink>
                 <span className={styles.stock}>You have no {medicineName ?? "medicine for this"} in stock.</span>
               </>
             )}
@@ -136,9 +135,9 @@ export default function ConditionPanel({ fish, care }: { fish: Fish; care: Care 
               </Button>
             </>
           ) : (
-            <LinkButton to="/supplies" icon={<Utensils size={16} aria-hidden="true" />}>
+            <ButtonLink to="/supplies" icon={<Utensils size={16} aria-hidden="true" />}>
               Buy food
-            </LinkButton>
+            </ButtonLink>
           )}
         </CareRow>
 

@@ -123,9 +123,9 @@ func (s *Service) Purchase(ctx context.Context, playerID uint, code string, quan
 			}
 			w.About(nil, last)
 			if quantity == 1 {
-				w.Say("A %s is incubating; it hatches in %s.", item.Name, duration(float64(item.IncubationMinutes)))
+				w.Say("A %s is incubating; it hatches in %s.", item.Name, duration(time.Duration(item.IncubationMinutes)*time.Minute))
 			} else {
-				w.Say("%d %ss are incubating; they hatch in %s.", quantity, item.Name, duration(float64(item.IncubationMinutes)))
+				w.Say("%d %ss are incubating; they hatch in %s.", quantity, item.Name, duration(time.Duration(item.IncubationMinutes)*time.Minute))
 				summary = fmt.Sprintf("You bought %d %ss.", quantity, item.Name)
 			}
 		}

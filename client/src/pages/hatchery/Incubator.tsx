@@ -6,8 +6,7 @@ import FishPlate from "../../fish/FishPlate";
 import { locationLabel } from "../../fish/labels";
 import { useBusy, useCatalog, useGame, useSnapshot } from "../../state/store";
 import { useNow } from "../../state/useResource";
-import { EmptyState, IconButton, Panel } from "../../ui";
-import LinkButton from "../fish/LinkButton";
+import { ButtonLink, EmptyState, IconButton, Panel } from "../../ui";
 import EggCard from "./EggCard";
 import HatchDialog from "./HatchDialog";
 import { eggProgress, eggSecondsLeft, isBreedingAdult } from "./hatchery";
@@ -94,9 +93,9 @@ export default function Incubator() {
           <p>
             <b>{hatched.name} has hatched.</b> The {hatched.species_name} fry is now in {hatched.location === "tank" ? "the display tank" : locationLabel[hatched.location].toLowerCase()}.
           </p>
-          <LinkButton to={`/fish/${hatched.id}`} size="sm">
+          <ButtonLink to={`/fish/${hatched.id}`} size="sm">
             See {hatched.name}
-          </LinkButton>
+          </ButtonLink>
           <IconButton label="Dismiss" size="sm" onClick={() => setHatchedId(null)}>
             <X size={16} aria-hidden="true" />
           </IconButton>
@@ -110,7 +109,7 @@ export default function Incubator() {
             align="start"
             action={
               <div className={styles.actions}>
-                <LinkButton to="/supplies">Buy an egg in supplies</LinkButton>
+                <ButtonLink to="/supplies">Buy an egg in supplies</ButtonLink>
                 {canPair && <a href="#breeding-title">Pair two fish below</a>}
               </div>
             }

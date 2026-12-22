@@ -5,8 +5,7 @@ import type { Fish } from "../../api/types";
 import { FishTile } from "../../fish/FishTile";
 import PageHeader from "../../shell/PageHeader";
 import { useFishList, useTank } from "../../state/store";
-import { Button, EmptyState, Panel, Select, Tabs, TextInput } from "../../ui";
-import LinkButton from "./LinkButton";
+import { Button, ButtonLink, EmptyState, Panel, Select, Tabs, TextInput } from "../../ui";
 import { matchesQuery, parseFilter, parseSort, ROSTER_FILTERS, ROSTER_SORTS, rosterLede, sortRoster, tileNote } from "./roster";
 import type { RosterFilter } from "./roster";
 import styles from "./roster.module.css";
@@ -51,10 +50,10 @@ export default function FishPage() {
             align="start"
             action={
               <div className={styles.emptyActions}>
-                <LinkButton to="/hatchery" variant="primary">
+                <ButtonLink to="/hatchery" variant="primary">
                   Open the hatchery
-                </LinkButton>
-                <LinkButton to="/market">Browse the market</LinkButton>
+                </ButtonLink>
+                <ButtonLink to="/market">Browse the market</ButtonLink>
               </div>
             }
           >

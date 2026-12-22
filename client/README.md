@@ -26,7 +26,7 @@ Open `/kit` for the design kit: every shared component on one page, no server ne
 | `src/state/useResource.ts` | `useResource` for page data that refetches when the snapshot changes; `useNow` for countdowns. |
 | `src/chain/wallet.ts` | Everything that touches the browser wallet (connect, sign in, switch network, mint). |
 | `src/design/` | `tokens.css` (colour, type, space, radius) and `base.css` (reset, fonts). |
-| `src/ui/` | Primitives: Button, IconButton, Panel, Meter, RangeGauge, Tag, Pearls, Tabs, Dialog, Field, TextInput, Select, EmptyState, InlineError, Loading, Skeleton, Stat. |
+| `src/ui/` | Primitives: Button, ButtonLink, IconButton, Panel, Meter, RangeGauge, Tag, Pearls, Tabs, Dialog, Field, TextInput, Select, EmptyState, InlineError, Loading, Skeleton, Stat. |
 | `src/fish/` | FishSprite (the one fish renderer), EggSprite, FishPlate, FishTile, FishRow, FishPickerDialog, ItemIcon, tags, labels, `useCare`. |
 | `src/shell/` | AppShell (navigation rail, water vitals strip, wallet button, toasts) and PageHeader. |
 | `src/pages/<name>/` | One folder per page with its own `*.module.css`. |
@@ -46,7 +46,9 @@ The idea: a dim room with one lit tank. Chrome is matte deep-water teal; the onl
 - Colour is information: `--tide` interactive or informational, `--seagrass` good, `--lamp` caution and pearls, `--coral` danger. The main action in a view is a `primary` (foam-white) button; there is at most one per view.
 - Type: Unbounded for headings and key figures, Be Vietnam Pro for everything else. Numbers that line up or change in place get the `num` class.
 - Radius follows size: `--r-control` for controls, `--r-panel` for panels, `--r-stage` for the tank.
-- Motion answers an action (a dialog opening, a meter filling). The fish are the only thing that moves by itself. `prefers-reduced-motion` is respected globally.
+- Motion answers an action (a dialog opening, a meter filling). Nothing outside the tank moves by itself; inside it, the fish swim and the water breathes (bubbles, light, plants). `prefers-reduced-motion` stills all of it.
+- An action that goes somewhere is a link, not a button: use `ButtonLink` (`to` for a page, `href` for another site) so it can be opened in a new tab.
+- A form inside a `Dialog` marks its first field with `autoFocusInDialog`. A page that needs a different `FishPlate` size sets `--plate-height` / `--plate-width` on its own class.
 - Every fish is drawn by `FishSprite` from `fish.look`. Do not draw fish any other way.
 - Copy: sentence case, plain verbs, the keeper's vocabulary ("Change water", "Quarantine", "Hatchery"). A button says what it does and the toast repeats the same verb. Errors say what happened and how to fix it. Empty screens say what belongs there and offer the next step. No all-caps labels, no eyebrow labels above headings, no emoji.
 - Every page must work from 360 px wide, keep visible keyboard focus, and handle loading, empty and error states.

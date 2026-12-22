@@ -1,5 +1,5 @@
-import { Suspense, useEffect } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Suspense, useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { BookOpen, Egg, Fish, FlaskConical, Package, Store, Wallet, Waves } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -103,6 +103,13 @@ export default function AppShell() {
 
 function Rail() {
   const { agenda, player } = useSnapshot();
+  const { pathname } = useLocation();
+  const list = useRef<HTMLDivElement>(null);
+
+  // On a phone the bar scrolls sideways; bring the current page's tab into view.
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   return (
     <nav className={styles.rail} aria-label="Main">
@@ -110,7 +117,7 @@ function Rail() {
         <BrandMark size={34} />
         bao
       </Link>
-      <div className={styles.navList}>
+      <div className={styles.navList} ref={list}>
         {NAV.map((item) => {
           const waiting = item.agendaRoute ? agenda.filter((entry) => entry.route === item.agendaRoute && entry.severity !== "info") : [];
           const urgent = waiting.some((entry) => entry.severity === "urgent");

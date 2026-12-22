@@ -7,8 +7,7 @@ import { explorerAddressUrl, explorerTokenUrl, explorerTxUrl } from "../../chain
 import { chainLabel } from "../../fish/labels";
 import { formatDateTime, shortAddress } from "../../lib/format";
 import { useGame } from "../../state/store";
-import { Panel, Tag } from "../../ui";
-import LinkButton from "./LinkButton";
+import { ButtonLink, Panel, Tag } from "../../ui";
 import styles from "./profile.module.css";
 
 /** Where the record of this fish lives: the game database, or a token on the blockchain. */
@@ -61,7 +60,7 @@ export default function OwnershipPanel({ fish }: { fish: Fish }) {
       <Panel title="Ownership" aside={<Tag tone="warn">{chainLabel.pending}</Tag>}>
         <p>A mint was started for {fish.name}, but the transaction has not been confirmed yet. Until it is, the fish stays in the game database.</p>
         <div className={styles.panelAction}>
-          <LinkButton to={wallet}>Finish minting</LinkButton>
+          <ButtonLink to={wallet}>Finish minting</ButtonLink>
         </div>
       </Panel>
     );
@@ -85,7 +84,7 @@ export default function OwnershipPanel({ fish }: { fish: Fish }) {
         {guest && " You will be asked to connect a wallet first."}
       </p>
       <div className={styles.panelAction}>
-        <LinkButton to={wallet}>Mint as NFT</LinkButton>
+        <ButtonLink to={wallet}>Mint as NFT</ButtonLink>
       </div>
     </Panel>
   );

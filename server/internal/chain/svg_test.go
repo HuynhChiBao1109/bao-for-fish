@@ -2,6 +2,7 @@ package chain
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -183,6 +184,76 @@ func parseSVG(t *testing.T, document []byte) svgDocument {
 		}
 	}
 	return parsed
+}
+
+// fishDrawing cuts the fish itself out of a picture: the content of the group
+// that places the sprite on the card.
+func fishDrawing(t *testing.T, document []byte) string {
+	t.Helper()
+	const groupStart, afterGroup = `<g transform="translate(300 266) scale(2.7) translate(-100 -60)">`, `</g><rect y="400"`
+	text := string(document)
+	start := strings.Index(text, groupStart)
+	end := strings.Index(text, afterGroup)
+	if start < 0 || end < start {
+		t.Fatalf("cannot find the fish in the picture:\n%s", text)
+	}
+	return text[start+len(groupStart) : end]
+}
+
+// The strongest check that the NFT shows the game's fish: the drawing must be
+// exactly what the client's own <FishSprite> component renders. The golden
+// file holds that component's output (see testdata/golden.cjs).
+func TestSVGMatchesTheClientSprite(t *testing.T) {
+	raw, err := os.ReadFile("testdata/sprite-golden.json")
+	if err != nil {
+		t.Fatalf("read the golden sprites: %v", err)
+	}
+	var golden struct {
+		Colours struct {
+			Primary   string `json:"primary"`
+			Secondary string `json:"secondary"`
+			Accent    string `json:"accent"`
+		} `json:"colours"`
+		Sprites map[string]string `json:"sprites"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatalf("decode the golden sprites: %v", err)
+	}
+
+	bodies, patterns, fins := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for key, want := range golden.Sprites {
+		parts := strings.Split(key, "/")
+		if len(parts) != 4 {
+			t.Fatalf("unexpected golden key %q", key)
+		}
+		fish := sampleFish()
+		fish.Stage = "adult"
+		fish.Body, fish.Pattern, fish.Fin, fish.Shimmer = parts[0], parts[1], parts[2], parts[3] == "shimmer"
+		fish.Primary, fish.Secondary, fish.Accent = golden.Colours.Primary, golden.Colours.Secondary, golden.Colours.Accent
+		bodies[fish.Body], patterns[fish.Pattern], fins[fish.Fin] = true, true, true
+
+		if got := fishDrawing(t, SVG(fish)); got != want {
+			t.Errorf("%s is not drawn like the client draws it\n got %s\nwant %s", key, got, want)
+		}
+	}
+
+	// The golden file must cover the whole vocabulary: every body with every
+	// fin and with every pattern.
+	if len(bodies) != len(bodyShapes) || len(patterns) != len(patternKinds) || len(fins) != len(finKinds) {
+		t.Fatalf("the golden sprites cover %d bodies, %d patterns, %d fins", len(bodies), len(patterns), len(fins))
+	}
+	for _, body := range bodyShapes {
+		for _, fin := range finKinds {
+			if _, ok := golden.Sprites[body+"/plain/"+fin+"/matte"]; !ok {
+				t.Errorf("the golden sprites lack %s with a %s tail", body, fin)
+			}
+		}
+		for _, pattern := range patternKinds {
+			if _, ok := golden.Sprites[body+"/"+pattern+"/round/shimmer"]; !ok {
+				t.Errorf("the golden sprites lack %s with %s", body, pattern)
+			}
+		}
+	}
 }
 
 func TestSVGDrawsEveryCombination(t *testing.T) {

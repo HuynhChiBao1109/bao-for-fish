@@ -4,8 +4,8 @@ import { Tag as PriceTag } from "lucide-react";
 
 import FishPickerDialog from "../../fish/FishPickerDialog";
 import PageHeader from "../../shell/PageHeader";
-import { useFishList, usePlayer } from "../../state/store";
-import { Button, Pearls, Tabs } from "../../ui";
+import { useFishList } from "../../state/store";
+import { Button, Tabs } from "../../ui";
 import BrowseListings from "./BrowseListings";
 import MyListings from "./MyListings";
 import SellDialog from "./SellDialog";
@@ -15,7 +15,6 @@ import styles from "./market.module.css";
 type MarketTab = "browse" | "mine";
 
 export default function MarketPage() {
-  const player = usePlayer();
   const fishList = useFishList();
   const [tab, setTab] = useState<MarketTab>("browse");
   const [picking, setPicking] = useState(false);
@@ -47,15 +46,9 @@ export default function MarketPage() {
         title="Market"
         lede="Adopt fish from other keepers, or sell your own, for pearls. Fish minted on-chain are not traded here; they are traded from their keeper's wallet."
         actions={
-          <>
-            <span className={styles.balance}>
-              Your pearls
-              <Pearls amount={player.pearls} />
-            </span>
-            <Button variant="primary" icon={<PriceTag size={16} aria-hidden="true" />} onClick={() => setPicking(true)}>
-              Sell a fish
-            </Button>
-          </>
+          <Button variant="primary" icon={<PriceTag size={16} aria-hidden="true" />} onClick={() => setPicking(true)}>
+            Sell a fish
+          </Button>
         }
       />
 

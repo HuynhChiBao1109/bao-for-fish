@@ -72,7 +72,7 @@ func (w *World) pair(parentAID, parentBID uint) (*pairing, error) {
 			blocked("%s is too hungry: its fullness is %d and breeding needs at least %d.", fish.Name, fullness, game.BreedingMinFullness)
 		}
 		if fish.BreedReadyAt != nil && fish.BreedReadyAt.After(w.Now) {
-			blocked("%s bred recently and needs to rest for another %s.", fish.Name, duration(fish.BreedReadyAt.Sub(w.Now).Minutes()))
+			blocked("%s bred recently and can breed again in %s.", fish.Name, duration(fish.BreedReadyAt.Sub(w.Now)))
 		}
 	}
 	if w.Player.Pearls < game.BreedingFeePearls {
@@ -167,7 +167,7 @@ func (s *Service) Breed(ctx context.Context, playerID, parentAID, parentBID uint
 		w.Stats.FishBred++
 		w.About(nil, egg)
 		species := game.MustSpecies(speciesCode)
-		w.Say("%s and %s laid a %s egg; it hatches in %s.", mother.Name, father.Name, species.Name, duration(game.BreedingIncubation.Minutes()))
+		w.Say("%s and %s laid a %s egg; it hatches in %s.", mother.Name, father.Name, species.Name, duration(game.BreedingIncubation))
 		w.Log("breed", fmt.Sprintf("%s and %s laid a %s egg.", mother.Name, father.Name, species.Name), nil, -game.BreedingFeePearls, game.BreedKeeperXP)
 		return nil
 	})
@@ -188,7 +188,7 @@ func (s *Service) HatchEgg(ctx context.Context, playerID, eggID uint, name strin
 			return apperror.With(apperror.ErrNotFound, "That egg does not exist, is not yours, or has already hatched.")
 		}
 		if w.Now.Before(egg.HatchAt) {
-			return apperror.Withf(apperror.ErrEggNotReady, "This egg is still incubating. It will be ready in %s.", duration(egg.HatchAt.Sub(w.Now).Minutes()))
+			return apperror.Withf(apperror.ErrEggNotReady, "This egg is still incubating. It will be ready in %s.", duration(egg.HatchAt.Sub(w.Now)))
 		}
 		if !w.TankHasRoom() {
 			return apperror.Withf(apperror.ErrTankFull,

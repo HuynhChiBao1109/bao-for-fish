@@ -1,6 +1,5 @@
 import type { AgendaItem, Fish } from "../../api/types";
-import { Button, Panel } from "../../ui";
-import ButtonLink from "./ButtonLink";
+import { Button, ButtonLink, Panel } from "../../ui";
 import { routeLabel, severityLabel, sortAgenda } from "./tankLogic";
 import styles from "./tank.module.css";
 

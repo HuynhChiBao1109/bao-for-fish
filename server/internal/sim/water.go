@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // Water is the chemistry of the display tank.
 type Water struct {
 	Temperature float64 // °C
@@ -12,11 +14,13 @@ type Water struct {
 }
 
 // Range is the safe band of one water parameter. Inside ideal is perfect,
-// outside warn is dangerous, scale is where gauges start and end.
+// outside warn is dangerous, scale is where gauges start and end. Decimals is
+// the precision the keeper reads the value at.
 type Range struct {
 	Param    string
 	Label    string
 	Unit     string
+	Decimals int
 	IdealMin float64
 	IdealMax float64
 	WarnMin  float64
@@ -27,13 +31,13 @@ type Range struct {
 
 // Ranges are the bands for a freshwater community tank, in display order.
 var Ranges = []Range{
-	{Param: "temperature", Label: "Temperature", Unit: "°C", IdealMin: 24, IdealMax: 27, WarnMin: 22, WarnMax: 29, ScaleMin: 16, ScaleMax: 34},
-	{Param: "ph", Label: "pH", Unit: "", IdealMin: 6.8, IdealMax: 7.6, WarnMin: 6.4, WarnMax: 8.0, ScaleMin: 5.5, ScaleMax: 9},
-	{Param: "ammonia", Label: "Ammonia", Unit: "ppm", IdealMin: 0, IdealMax: 0.25, WarnMin: 0, WarnMax: 0.5, ScaleMin: 0, ScaleMax: 4},
-	{Param: "nitrite", Label: "Nitrite", Unit: "ppm", IdealMin: 0, IdealMax: 0.25, WarnMin: 0, WarnMax: 0.5, ScaleMin: 0, ScaleMax: 4},
-	{Param: "nitrate", Label: "Nitrate", Unit: "ppm", IdealMin: 0, IdealMax: 20, WarnMin: 0, WarnMax: 40, ScaleMin: 0, ScaleMax: 120},
-	{Param: "oxygen", Label: "Oxygen", Unit: "%", IdealMin: 80, IdealMax: 100, WarnMin: 70, WarnMax: 100, ScaleMin: 30, ScaleMax: 100},
-	{Param: "clarity", Label: "Clarity", Unit: "", IdealMin: 80, IdealMax: 100, WarnMin: 50, WarnMax: 100, ScaleMin: 0, ScaleMax: 100},
+	{Param: "temperature", Label: "Temperature", Unit: "°C", Decimals: 1, IdealMin: 24, IdealMax: 27, WarnMin: 22, WarnMax: 29, ScaleMin: 16, ScaleMax: 34},
+	{Param: "ph", Label: "pH", Unit: "", Decimals: 2, IdealMin: 6.8, IdealMax: 7.6, WarnMin: 6.4, WarnMax: 8.0, ScaleMin: 5.5, ScaleMax: 9},
+	{Param: "ammonia", Label: "Ammonia", Unit: "ppm", Decimals: 2, IdealMin: 0, IdealMax: 0.25, WarnMin: 0, WarnMax: 0.5, ScaleMin: 0, ScaleMax: 4},
+	{Param: "nitrite", Label: "Nitrite", Unit: "ppm", Decimals: 2, IdealMin: 0, IdealMax: 0.25, WarnMin: 0, WarnMax: 0.5, ScaleMin: 0, ScaleMax: 4},
+	{Param: "nitrate", Label: "Nitrate", Unit: "ppm", Decimals: 1, IdealMin: 0, IdealMax: 20, WarnMin: 0, WarnMax: 40, ScaleMin: 0, ScaleMax: 120},
+	{Param: "oxygen", Label: "Oxygen", Unit: "%", Decimals: 0, IdealMin: 80, IdealMax: 100, WarnMin: 70, WarnMax: 100, ScaleMin: 30, ScaleMax: 100},
+	{Param: "clarity", Label: "Clarity", Unit: "", Decimals: 0, IdealMin: 80, IdealMax: 100, WarnMin: 50, WarnMax: 100, ScaleMin: 0, ScaleMax: 100},
 }
 
 // RangeFor returns the band of one parameter.
@@ -66,6 +70,38 @@ func (w Water) Value(param string) float64 {
 	default:
 		return 0
 	}
+}
+
+// set writes one parameter by its contract name.
+func (w *Water) set(param string, value float64) {
+	switch param {
+	case "temperature":
+		w.Temperature = value
+	case "ph":
+		w.PH = value
+	case "ammonia":
+		w.Ammonia = value
+	case "nitrite":
+		w.Nitrite = value
+	case "nitrate":
+		w.Nitrate = value
+	case "oxygen":
+		w.Oxygen = value
+	case "clarity":
+		w.Clarity = value
+	}
+}
+
+// Shown rounds every reading to the precision the keeper reads it at. What
+// the game says about the water (its status, the concerns of a test, the
+// agenda) is judged on these values, so the words never contradict the
+// numbers on the gauges.
+func (w Water) Shown() Water {
+	for _, r := range Ranges {
+		factor := math.Pow(10, float64(r.Decimals))
+		w.set(r.Param, math.Round(w.Value(r.Param)*factor)/factor)
+	}
+	return w
 }
 
 // ParamScore rates one value: 100 inside the ideal band, 60 at the warn
@@ -116,8 +152,20 @@ func Score(w Water) float64 {
 	return clamp(0.4*average+0.6*worst, 0, 100)
 }
 
-// Status names a score.
-func Status(score float64) string {
+// Status names the water. The name follows the whole-number score the keeper
+// sees, with one rule on top: water is only "pristine" when every reading is
+// inside its ideal band. With a reading outside it, however slightly, the
+// best the water can be is "good".
+func Status(w Water) string {
+	status := StatusForScore(math.Round(Score(w)))
+	if status == StatusPristine && len(Concerns(w)) > 0 {
+		return StatusGood
+	}
+	return status
+}
+
+// StatusForScore names a score on its own, without looking at the readings.
+func StatusForScore(score float64) string {
 	switch {
 	case score >= 90:
 		return StatusPristine
@@ -135,16 +183,18 @@ func Status(score float64) string {
 // Concern is one parameter outside its ideal band.
 type Concern struct {
 	Range  Range
-	Value  float64
-	Danger bool // outside the warn band
-	Low    bool // below the band rather than above it
+	Value  float64 // as the keeper reads it
+	Danger bool    // outside the warn band
+	Low    bool    // below the band rather than above it
 }
 
-// Concerns lists the parameters outside their ideal band, worst first.
+// Concerns lists the parameters outside their ideal band, worst first. They
+// are judged on the readings as the keeper sees them.
 func Concerns(w Water) []Concern {
 	var result []Concern
+	shown := w.Shown()
 	for _, r := range Ranges {
-		value := w.Value(r.Param)
+		value := shown.Value(r.Param)
 		if value >= r.IdealMin && value <= r.IdealMax {
 			continue
 		}

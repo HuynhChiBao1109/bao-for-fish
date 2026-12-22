@@ -9,8 +9,7 @@ import { sexLabel } from "../../fish/labels";
 import { formatDuration } from "../../lib/format";
 import { useCatalog, useFishList } from "../../state/store";
 import { useNow } from "../../state/useResource";
-import { Button, EmptyState, Panel, Pearls } from "../../ui";
-import LinkButton from "../fish/LinkButton";
+import { Button, ButtonLink, EmptyState, Panel, Pearls } from "../../ui";
 import { isBreedingAdult, pairBlocker, pickerOrder } from "./hatchery";
 import PairPreview from "./PairPreview";
 import { useMediaQuery } from "./useMediaQuery";
@@ -50,7 +49,7 @@ export default function BreedingPanel({ primary }: { primary: boolean }) {
 
       {adults.length < 2 ? (
         <Panel tone="sunken">
-          <EmptyState title="You need two adult fish to breed" align="start" action={<LinkButton to="/market">Browse the market</LinkButton>}>
+          <EmptyState title="You need two adult fish to breed" align="start" action={<ButtonLink to="/market">Browse the market</ButtonLink>}>
             {adultsSentence(adults.length, fish.filter((item) => item.stage !== "adult" && item.location !== "market").length)} A pair is one adult male and one adult female. Adopt an adult on the market, or raise one from an egg bought in <Link to="/supplies">supplies</Link>.
           </EmptyState>
         </Panel>

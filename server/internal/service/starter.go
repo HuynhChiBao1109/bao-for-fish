@@ -294,7 +294,7 @@ func (s *Service) seedDemoWorld(ctx context.Context, tx *repository.Repository, 
 		switch step.kind {
 		case "test":
 			readings = append(readings, gamestate.Reading(tank.ID, state.Tank.Water, model.ReadingTest, when))
-			note(when, "water_test", fmt.Sprintf("You tested the water: %s, score %.0f.", sim.Status(sim.Score(state.Tank.Water)), sim.Score(state.Tank.Water)), nil, game.WaterTestKeeperXP)
+			note(when, "water_test", fmt.Sprintf("You tested the water: %s, score %.0f.", sim.Status(state.Tank.Water), sim.Score(state.Tank.Water)), nil, game.WaterTestKeeperXP)
 			tank.LastTestAt, tank.LastTestRewardAt = &when, &when
 		case "change":
 			state.Tank.Water = sim.ChangeWater(state.Tank.Water, 0.25)

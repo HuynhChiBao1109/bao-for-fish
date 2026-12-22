@@ -3,8 +3,9 @@
  * buttons, tags, meters and dialogs, so the product reads as one system.
  */
 import { useEffect, useId, useRef } from "react";
-import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
-import { X } from "lucide-react";
+import type { ButtonHTMLAttributes, ComponentProps, CSSProperties, ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, X } from "lucide-react";
 
 import type { WaterRange } from "../api/types";
 import { clamp, formatNumber } from "../lib/format";
@@ -51,6 +52,43 @@ export function Button({ variant = "secondary", size = "md", icon, busy = false,
       {busy ? <span className={styles.spinner} aria-hidden="true" /> : icon}
       {children}
     </button>
+  );
+}
+
+type ButtonLinkProps = {
+  /** A page of the app. Give either `to` or `href`. */
+  to?: string;
+  /** Another site. Opens in a new tab and shows an arrow after the label. */
+  href?: string;
+  variant?: "primary" | "secondary" | "quiet";
+  size?: "sm" | "md" | "lg";
+  icon?: ReactNode;
+  block?: boolean;
+  className?: string;
+  children: ReactNode;
+};
+
+/**
+ * A link that looks like a Button. Use it whenever the action is "go
+ * somewhere", so the keeper can still open it in a new tab or copy its address.
+ */
+export function ButtonLink({ to, href, variant = "secondary", size = "md", icon, block = false, className, children }: ButtonLinkProps) {
+  const shared = { className: cx(styles.button, className), "data-variant": variant, "data-size": size, "data-block": block };
+  if (href !== undefined) {
+    return (
+      <a {...shared} href={href} target="_blank" rel="noreferrer">
+        {icon}
+        {children}
+        <ArrowUpRight size={15} aria-hidden="true" />
+        <span className="visually-hidden"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+  return (
+    <Link {...shared} to={to ?? "/"}>
+      {icon}
+      {children}
+    </Link>
   );
 }
 
@@ -230,8 +268,8 @@ export function Tag({ tone = "neutral", color, outline = false, dot = false, ico
 
 type PearlsProps = {
   amount: number;
-  /** short = the keeper cannot afford this. */
-  tone?: "default" | "muted" | "short";
+  /** short = the keeper cannot afford this; inherit = take the colour of the surrounding text (inside a button). */
+  tone?: "default" | "muted" | "short" | "inherit";
   /** Prefix a plus sign on positive amounts (for rewards and deltas). */
   signed?: boolean;
   className?: string;
@@ -302,7 +340,12 @@ export function Dialog({ open, onClose, title, lede, footer, width = 520, childr
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
+    if (open && !element.open) {
+      element.showModal();
+      // showModal() focuses the first focusable element, which is the Close
+      // button. A form dialog marks its first field with data-autofocus instead.
+      element.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     if (!open && element.open) element.close();
   }, [open]);
 
@@ -363,11 +406,16 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   );
 }
 
-export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...rest} className={cx(styles.input, className)} />;
+type TextInputProps = ComponentProps<"input"> & {
+  /** Focus this field when the Dialog it sits in opens. */
+  autoFocusInDialog?: boolean;
+};
+
+export function TextInput({ className, autoFocusInDialog = false, ...rest }: TextInputProps) {
+  return <input {...rest} className={cx(styles.input, className)} data-autofocus={autoFocusInDialog || undefined} />;
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, children, ...rest }: ComponentProps<"select">) {
   return (
     <select {...rest} className={cx(styles.input, className)}>
       {children}

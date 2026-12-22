@@ -202,7 +202,8 @@ func NewFishList(fish []*model.Fish, opts FishOptions) []Fish {
 
 func NewTank(tank *model.Tank, fish []*model.Fish) Tank {
 	tier := game.TierByCode(tank.Tier)
-	score := gamestate.WaterScore(tank)
+	water := gamestate.Water(tank)
+	shown := water.Shown()
 	return Tank{
 		ID:           tank.ID,
 		Name:         tank.Name,
@@ -212,26 +213,19 @@ func NewTank(tank *model.Tank, fish []*model.Fish) Tank {
 		Population:   gamestate.Population(fish),
 		Bioload:      Shown(gamestate.Bioload(tank, fish)),
 		Water: TankWater{
-			Temperature:  round(tank.Temperature, 1),
-			PH:           round(tank.PH, 2),
-			Ammonia:      round(tank.Ammonia, 2),
-			Nitrite:      round(tank.Nitrite, 2),
-			Nitrate:      round(tank.Nitrate, 1),
-			Oxygen:       round(tank.Oxygen, 0),
-			Clarity:      round(tank.Clarity, 0),
-			Score:        Shown(score),
-			Status:       sim.Status(float64(Shown(score))),
+			Temperature:  shown.Temperature,
+			PH:           shown.PH,
+			Ammonia:      shown.Ammonia,
+			Nitrite:      shown.Nitrite,
+			Nitrate:      shown.Nitrate,
+			Oxygen:       shown.Oxygen,
+			Clarity:      shown.Clarity,
+			Score:        Shown(sim.Score(water)),
+			Status:       sim.Status(water),
 			LastChangeAt: StampPtr(tank.LastChangeAt),
 			LastTestAt:   StampPtr(tank.LastTestAt),
 		},
-		Equipment: TankEquipment{
-			FilterLevel:       tank.FilterLevel,
-			FilterCondition:   Shown(tank.FilterCondition),
-			HeaterLevel:       tank.HeaterLevel,
-			TargetTemperature: round(tank.TargetTemperature, 1),
-			AirPumpLevel:      tank.AirPumpLevel,
-			LightOn:           tank.LightOn,
-		},
+		Equipment: newEquipment(tank),
 		Decor: TankDecor{
 			LightTheme:     tank.LightTheme,
 			PlantTheme:     tank.PlantTheme,
@@ -241,16 +235,40 @@ func NewTank(tank *model.Tank, fish []*model.Fish) Tank {
 	}
 }
 
+// newEquipment maps the fitted equipment. A fitted heater reports the warmest
+// target it can hold, and a stored target above that is shown as the limit:
+// that is where the heater actually stops.
+func newEquipment(tank *model.Tank) TankEquipment {
+	equipment := TankEquipment{
+		FilterLevel:       tank.FilterLevel,
+		FilterCondition:   Shown(tank.FilterCondition),
+		HeaterLevel:       tank.HeaterLevel,
+		TargetTemperature: round(tank.TargetTemperature, 1),
+		AirPumpLevel:      tank.AirPumpLevel,
+		LightOn:           tank.LightOn,
+	}
+	if tank.HeaterLevel > 0 {
+		limit := sim.HeaterMaxTemperature(tank.HeaterLevel)
+		equipment.MaxTargetTemperature = &limit
+		equipment.TargetTemperature = math.Min(equipment.TargetTemperature, limit)
+	}
+	return equipment
+}
+
 func NewReading(reading *model.WaterReading) WaterReading {
+	shown := sim.Water{
+		Temperature: reading.Temperature, PH: reading.PH, Ammonia: reading.Ammonia, Nitrite: reading.Nitrite,
+		Nitrate: reading.Nitrate, Oxygen: reading.Oxygen, Clarity: reading.Clarity,
+	}.Shown()
 	return WaterReading{
 		ID:          reading.ID,
-		Temperature: round(reading.Temperature, 1),
-		PH:          round(reading.PH, 2),
-		Ammonia:     round(reading.Ammonia, 2),
-		Nitrite:     round(reading.Nitrite, 2),
-		Nitrate:     round(reading.Nitrate, 1),
-		Oxygen:      round(reading.Oxygen, 0),
-		Clarity:     round(reading.Clarity, 0),
+		Temperature: shown.Temperature,
+		PH:          shown.PH,
+		Ammonia:     shown.Ammonia,
+		Nitrite:     shown.Nitrite,
+		Nitrate:     shown.Nitrate,
+		Oxygen:      shown.Oxygen,
+		Clarity:     shown.Clarity,
 		Score:       Shown(reading.Score),
 		Source:      reading.Source,
 		RecordedAt:  Stamp(reading.RecordedAt),

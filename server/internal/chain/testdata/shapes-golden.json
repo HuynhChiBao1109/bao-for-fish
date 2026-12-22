@@ -1,5 +1,5 @@
 {
-  "source": "client/src/fish/shapes.ts (tailPath + the inner-tail call in FishSprite.tsx)",
+  "source": "client/src/fish/shapes.ts (tailPath + the inner-tail call in FishSprite.tsx), written by golden.cjs",
   "shapes": {
     "guppy": {
       "body": "M168 60C162 47 144 40 122 41C102 42 86 50 78 60C86 70 102 78 122 79C144 80 162 73 168 60Z",

@@ -121,52 +121,53 @@ func (w *World) fishAgenda() []dto.AgendaItem {
 	return items
 }
 
-// waterAgenda covers water changes, the filter and testing.
+// waterAgenda covers water changes, the filter and testing. The water is
+// judged on the readings as the keeper sees them, like its status.
 func (w *World) waterAgenda() []dto.AgendaItem {
 	var items []dto.AgendaItem
-	water := gamestate.Water(w.Tank)
+	water := gamestate.Water(w.Tank).Shown()
 
 	switch {
 	case water.Ammonia > sim.RangeFor("ammonia").WarnMax:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityUrgent,
 			Title:  "Ammonia is dangerously high",
-			Detail: fmt.Sprintf("Ammonia is at %.2f ppm; above 0.5 ppm it burns gills. Change 50%% of the water now, then check the filter.", water.Ammonia),
+			Detail: fmt.Sprintf("Ammonia is at %s; above 0.5 ppm it burns gills. Change 50%% of the water now, then check the filter.", formatParam("ammonia", water.Ammonia)),
 			Route:  routeWater,
 		})
 	case water.Nitrite > sim.RangeFor("nitrite").WarnMax:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityUrgent,
 			Title:  "Nitrite is dangerously high",
-			Detail: fmt.Sprintf("Nitrite is at %.2f ppm; above 0.5 ppm fish cannot take up oxygen. Change 50%% of the water now, then check the filter.", water.Nitrite),
+			Detail: fmt.Sprintf("Nitrite is at %s; above 0.5 ppm fish cannot take up oxygen. Change 50%% of the water now, then check the filter.", formatParam("nitrite", water.Nitrite)),
 			Route:  routeWater,
 		})
 	case water.Nitrate > sim.RangeFor("nitrate").WarnMax:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityWarn,
 			Title:  "The water needs changing",
-			Detail: fmt.Sprintf("Nitrate is at %.0f ppm and the safe limit is 40. Only a water change removes it.", water.Nitrate),
+			Detail: fmt.Sprintf("Nitrate is at %s and the safe limit is 40. Only a water change removes it.", formatParam("nitrate", water.Nitrate)),
 			Route:  routeWater,
 		})
 	case water.Clarity < sim.RangeFor("clarity").WarnMin:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityWarn,
 			Title:  "The water is cloudy",
-			Detail: fmt.Sprintf("Clarity is down to %.0f. A water change clears it, and a clean filter keeps it clear.", water.Clarity),
+			Detail: fmt.Sprintf("Clarity is down to %s. A water change clears it, and a clean filter keeps it clear.", formatParam("clarity", water.Clarity)),
 			Route:  routeWater,
 		})
 	case water.Nitrate > sim.RangeFor("nitrate").IdealMax:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityInfo,
 			Title:  "A water change is due",
-			Detail: fmt.Sprintf("Nitrate is at %.0f ppm; the ideal is 20 or less. A 25%% change brings it back down.", water.Nitrate),
+			Detail: fmt.Sprintf("Nitrate is at %s; the ideal is 20 or less. A 25%% change brings it back down.", formatParam("nitrate", water.Nitrate)),
 			Route:  routeWater,
 		})
 	case water.Clarity < sim.RangeFor("clarity").IdealMin:
 		items = append(items, dto.AgendaItem{
 			ID: "water_change", Kind: "water_change", Severity: severityInfo,
 			Title:  "A water change is due",
-			Detail: fmt.Sprintf("Clarity is at %.0f; the ideal is 80 or more. A 25%% change clears the water.", water.Clarity),
+			Detail: fmt.Sprintf("Clarity is at %s; the ideal is 80 or more. A 25%% change clears the water.", formatParam("clarity", water.Clarity)),
 			Route:  routeWater,
 		})
 	case water.Ammonia > sim.RangeFor("ammonia").IdealMax || water.Nitrite > sim.RangeFor("nitrite").IdealMax:
@@ -208,7 +209,7 @@ func (w *World) waterAgenda() []dto.AgendaItem {
 		items = append(items, dto.AgendaItem{
 			ID: "water_test", Kind: "water_test", Severity: severityInfo,
 			Title:  "Test the water",
-			Detail: fmt.Sprintf("The last test was %s ago. Test once a day to catch problems early.", ago(w.Now.Sub(*w.Tank.LastTestAt).Hours())),
+			Detail: fmt.Sprintf("The last test was %s ago. Test once a day to catch problems early.", elapsed(w.Now.Sub(*w.Tank.LastTestAt))),
 			Route:  routeWater,
 		})
 	}
@@ -394,17 +395,6 @@ func fishNames(fish []*model.Fish) string {
 	default:
 		return fmt.Sprintf("%s and %d other fish", fish[0].Name, len(fish)-1)
 	}
-}
-
-// ago writes a duration in hours as "5 hours" or "2 days".
-func ago(hours float64) string {
-	if hours >= 48 {
-		return plural(int(hours/24), "day", "days")
-	}
-	if hours >= 24 {
-		return "a day"
-	}
-	return plural(int(hours), "hour", "hours")
 }
 
 func capitalize(text string) string {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,7 +36,9 @@ const (
 )
 
 // UpdateTank renames the tank, changes its decor, switches the light or sets
-// the heater target.
+// the heater target. A target above what the fitted heater can hold is
+// refused, never clamped: the keeper is told the limit instead of finding the
+// water somewhere other than where they set it.
 func (s *Service) UpdateTank(ctx context.Context, playerID uint, settings TankSettings) (*dto.Mutation, error) {
 	return s.Mutate(ctx, playerID, func(w *World) error {
 		changed := false
@@ -87,10 +90,17 @@ func (s *Service) UpdateTank(ctx context.Context, playerID uint, settings TankSe
 				heater, _ := game.EquipmentItem(game.EquipHeater, 1)
 				return apperror.Withf(apperror.ErrItemLocked, "The tank has no heater. Buy the %s in Supplies first.", heater.Name)
 			}
-			w.Tank.TargetTemperature = math.Round(target*10) / 10
-			if limit := sim.HeaterMaxTemperature(w.Tank.HeaterLevel); w.Tank.TargetTemperature > limit {
-				w.Warn("This heater holds at most %.0f °C, so the water will settle there.", limit)
+			target = math.Round(target*10) / 10
+			if limit := sim.HeaterMaxTemperature(w.Tank.HeaterLevel); target > limit {
+				fitted, _ := game.EquipmentItem(game.EquipHeater, w.Tank.HeaterLevel)
+				advice := fmt.Sprintf("The %s holds at most %.0f °C. Set a target between %.0f and %.0f °C",
+					fitted.Name, limit, minTargetTemperature, limit)
+				if stronger, ok := game.EquipmentItem(game.EquipHeater, w.Tank.HeaterLevel+1); ok {
+					advice += fmt.Sprintf(", or fit the %s from Supplies", stronger.Name)
+				}
+				return apperror.With(apperror.ErrValidation, advice+".")
 			}
+			w.Tank.TargetTemperature = target
 			changed = true
 		}
 		if !changed {
@@ -110,8 +120,8 @@ func (s *Service) ChangeWater(ctx context.Context, playerID uint, percent int) (
 		if last := w.Tank.LastChangeAt; last != nil && w.Now.Sub(*last) < game.WaterChangeCooldown {
 			wait := game.WaterChangeCooldown - w.Now.Sub(*last)
 			return apperror.Withf(apperror.ErrWaterChangeTooSoon,
-				"The water was changed %s ago. Let the tank settle for another %s.",
-				duration(w.Now.Sub(*last).Minutes()), duration(wait.Minutes()))
+				"The water was changed %s ago. Let the tank settle: you can change it again in %s.",
+				elapsed(w.Now.Sub(*last)), duration(wait))
 		}
 
 		before := gamestate.Water(w.Tank)
@@ -143,9 +153,9 @@ func (s *Service) ChangeWater(ctx context.Context, playerID uint, percent int) (
 				}
 			}
 			if len(chilled) > 0 {
-				hours := (settle - after.Temperature) / sim.TemperatureRate
+				seconds := math.Round((settle - after.Temperature) / sim.TemperatureRate * 3600)
 				w.Warn("The fresh water cooled the tank to %.1f °C, too cold for %s. The heater needs about %s to warm it up again.",
-					after.Temperature, fishNames(chilled), duration(hours*60))
+					after.Temperature, fishNames(chilled), duration(time.Duration(seconds)*time.Second))
 			}
 		}
 
@@ -185,7 +195,7 @@ func (s *Service) TestWater(ctx context.Context, playerID uint) (*dto.Mutation, 
 	return s.Mutate(ctx, playerID, func(w *World) error {
 		water := gamestate.Water(w.Tank)
 		score := dto.Shown(sim.Score(water))
-		status := sim.Status(float64(score))
+		status := sim.Status(water)
 		now := w.Now
 
 		w.readings = append(w.readings, gamestate.Reading(w.Tank.ID, water, model.ReadingTest, now))
@@ -218,13 +228,13 @@ func concernSentence(concern sim.Concern) string {
 	r := concern.Range
 	value := formatParam(r.Param, concern.Value)
 	direction := "high"
-	ideal := fmt.Sprintf("%s or less", formatParam(r.Param, r.IdealMax))
+	ideal := fmt.Sprintf("%s or less", formatLimit(r.Param, r.IdealMax))
 	if concern.Low {
 		direction = "low"
-		ideal = fmt.Sprintf("%s or more", formatParam(r.Param, r.IdealMin))
+		ideal = fmt.Sprintf("%s or more", formatLimit(r.Param, r.IdealMin))
 	}
 	if r.Param == "temperature" || r.Param == "ph" {
-		ideal = fmt.Sprintf("%s to %s", formatParam(r.Param, r.IdealMin), formatParam(r.Param, r.IdealMax))
+		ideal = fmt.Sprintf("%s to %s", formatLimit(r.Param, r.IdealMin), formatLimit(r.Param, r.IdealMax))
 	}
 	if concern.Danger {
 		return fmt.Sprintf("%s is dangerously %s at %s (ideal: %s).", r.Label, direction, value, ideal)
@@ -232,21 +242,27 @@ func concernSentence(concern sim.Concern) string {
 	return fmt.Sprintf("%s is a little %s at %s (ideal: %s).", r.Label, direction, value, ideal)
 }
 
-// formatParam writes a water value with its unit.
+// formatParam writes a water reading with its unit, at the precision the
+// keeper reads it at everywhere else: "23.5 ppm", "22.0 °C", "71%".
 func formatParam(param string, value float64) string {
-	switch param {
-	case "temperature":
-		return fmt.Sprintf("%.1f °C", value)
-	case "ph":
-		return fmt.Sprintf("%.2f", value)
-	case "ammonia", "nitrite":
-		return fmt.Sprintf("%.2f ppm", value)
-	case "nitrate":
-		return fmt.Sprintf("%.0f ppm", value)
-	case "oxygen":
-		return fmt.Sprintf("%.0f%%", value)
+	r := sim.RangeFor(param)
+	return withUnit(strconv.FormatFloat(value, 'f', r.Decimals, 64), r.Unit)
+}
+
+// formatLimit writes the edge of a band with its unit and no padding zeros:
+// "20 ppm", "0.25 ppm", "24 °C".
+func formatLimit(param string, value float64) string {
+	return withUnit(strconv.FormatFloat(value, 'f', -1, 64), sim.RangeFor(param).Unit)
+}
+
+func withUnit(number, unit string) string {
+	switch unit {
+	case "":
+		return number
+	case "%":
+		return number + "%"
 	default:
-		return fmt.Sprintf("%.0f", value)
+		return number + " " + unit
 	}
 }
 

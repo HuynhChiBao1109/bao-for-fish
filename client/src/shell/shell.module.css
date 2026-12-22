@@ -159,13 +159,18 @@
   backdrop-filter: blur(10px);
 }
 
+/*
+ * Readings that do not fit are dropped whole, never cut in half: the row
+ * wraps, and everything after the first line is hidden.
+ */
 .vitals {
   display: flex;
   flex: 1;
-  align-items: stretch;
+  flex-wrap: wrap;
+  align-content: flex-start;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  height: 100%;
+  overflow: hidden;
   color: inherit;
 }
 
@@ -181,6 +186,7 @@
   display: grid;
   flex: none;
   align-content: center;
+  height: 100%;
   gap: 1px;
   padding-right: var(--s-5);
   margin-right: var(--s-2);
@@ -216,6 +222,7 @@
   display: grid;
   flex: none;
   align-content: center;
+  height: 100%;
   gap: 5px;
   width: 104px;
   padding: 0 var(--s-3);
@@ -439,16 +446,24 @@
     display: none;
   }
 
+  /* Eight pages do not fit a phone: the bar scrolls, and its edges fade to say so. */
   .navList {
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  .navList::-webkit-scrollbar {
+    display: none;
   }
 
   .navLink {
-    flex: 1 0 64px;
+    flex: 1 0 66px;
     padding: 8px 2px 7px;
+    scroll-snap-align: center;
   }
 
   .navLink[aria-current="page"]::before {

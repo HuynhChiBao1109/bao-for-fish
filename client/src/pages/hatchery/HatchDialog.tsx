@@ -48,15 +48,13 @@ export default function HatchDialog({ egg, onClose, onHatched }: HatchDialogProp
     >
       <form
         id={formId}
-        // The native dialog focuses the first element marked autofocus when it opens.
-        ref={(form) => form?.querySelector("input")?.setAttribute("autofocus", "")}
         onSubmit={(event) => {
           event.preventDefault();
           void hatch();
         }}
       >
         <Field label="Name" hint={`Optional, 1 to ${MAX_NAME} characters. Leave it empty and the hatchery picks a name.`}>
-          <TextInput value={name} maxLength={MAX_NAME} autoComplete="off" spellCheck={false} placeholder="A name for the fry" onChange={(event) => setName(event.target.value)} />
+          <TextInput autoFocusInDialog value={name} maxLength={MAX_NAME} autoComplete="off" spellCheck={false} placeholder="A name for the fry" onChange={(event) => setName(event.target.value)} />
         </Field>
       </form>
     </Dialog>

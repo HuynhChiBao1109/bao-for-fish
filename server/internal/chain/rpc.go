@@ -208,7 +208,7 @@ func (c *RPCClient) Call(ctx context.Context, result any, method string, params 
 		return fmt.Errorf("chain: rpc %s: cannot encode the request: %w", method, err)
 	}
 
-	requestCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	requestCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, c.endpoint, bytes.NewReader(body))

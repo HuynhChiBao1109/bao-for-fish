@@ -11,17 +11,21 @@ export function formatDecimal(value: number, digits = 1): string {
   return value.toFixed(digits);
 }
 
-/** "just now", "12 min ago", "3 h ago", "2 days ago", then a date. */
+/**
+ * "just now", "12 min ago", "3 h ago", "2 days ago", then a date.
+ * Whole units are counted, never rounded up: 46 hours is "1 day ago". The
+ * server words its own messages the same way, so the two never disagree.
+ */
 export function timeAgo(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return "never";
   const then = new Date(iso);
-  const seconds = Math.max(0, Math.round((now.getTime() - then.getTime()) / 1000));
-  if (seconds < 45) return "just now";
-  const minutes = Math.round(seconds / 60);
+  const seconds = Math.max(0, Math.floor((now.getTime() - then.getTime()) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
+  const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
+  const days = Math.floor(hours / 24);
   if (days < 14) return `${days} ${days === 1 ? "day" : "days"} ago`;
   return formatDate(iso);
 }

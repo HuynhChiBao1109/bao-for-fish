@@ -16,7 +16,6 @@ import FishSprite from "../../fish/FishSprite";
 import { clamp } from "../../lib/format";
 import { useCatalog } from "../../state/store";
 import Bubbles from "./Bubbles";
-import ButtonLink from "./ButtonLink";
 import { BackScenery, FrontScenery, LightShafts, Specks, Surface } from "./Scenery";
 import { layerOf, moodOf, SCENE } from "./swim";
 import type { SwimmerSpec } from "./swim";
@@ -27,6 +26,7 @@ import { useMediaQuery } from "./useMediaQuery";
 import { useSwimmers } from "./useSwimmers";
 import type { StageCue } from "./useSwimmers";
 import styles from "./stage.module.css";
+import { ButtonLink } from "../../ui";
 
 type TankStageProps = {
   tank: Tank;

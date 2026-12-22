@@ -2,9 +2,8 @@ import { useParams } from "react-router-dom";
 
 import PageHeader from "../../shell/PageHeader";
 import { useFishById } from "../../state/store";
-import { EmptyState, Panel } from "../../ui";
+import { ButtonLink, EmptyState, Panel } from "../../ui";
 import FishProfile from "./FishProfile";
-import LinkButton from "./LinkButton";
 
 export default function FishDetailPage() {
   const { fishId = "" } = useParams();
@@ -15,7 +14,7 @@ export default function FishDetailPage() {
       <>
         <PageHeader title="Fish not found" />
         <Panel tone="sunken">
-          <EmptyState title="This fish is not in your care" align="start" action={<LinkButton to="/fish">Back to your fish</LinkButton>}>
+          <EmptyState title="This fish is not in your care" align="start" action={<ButtonLink to="/fish">Back to your fish</ButtonLink>}>
             It may have been sold or handed to another keeper, or the link is out of date.
           </EmptyState>
         </Panel>

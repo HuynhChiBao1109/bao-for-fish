@@ -114,7 +114,7 @@ export default function SellDialog({ fish, onClose, onListed }: SellDialogProps)
             value={price}
             onChange={(event) => setPrice(event.target.value)}
             placeholder={String(min)}
-            autoFocus
+            autoFocusInDialog
           />
         </Field>
 

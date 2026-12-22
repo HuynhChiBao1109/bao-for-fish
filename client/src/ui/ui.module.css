@@ -133,9 +133,10 @@
 
 .panelHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--s-4);
+  gap: var(--s-3) var(--s-4);
   padding: var(--s-5) var(--s-5) 0;
 }
 
@@ -145,9 +146,15 @@
   max-width: 60ch;
 }
 
+.panelHead > :first-child {
+  flex: 1 1 16ch;
+  min-width: 0;
+}
+
 .panelAside {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }
@@ -346,9 +353,15 @@
   color: var(--coral);
 }
 
+.pearls[data-tone="inherit"] {
+  color: inherit;
+  font-weight: inherit;
+}
+
 /* -------------------------------------------------------------------- Tabs */
 .tabs {
   display: inline-flex;
+  min-width: 0;
   max-width: 100%;
   gap: 2px;
   padding: 3px;
@@ -511,6 +524,11 @@ select.input {
   padding: var(--s-6) var(--s-5);
 }
 
+.empty[data-align="start"] {
+  max-width: 62ch;
+  padding-inline: 0;
+}
+
 .empty[data-align="center"] {
   justify-items: center;
   margin-inline: auto;
@@ -533,6 +551,9 @@ select.input {
 }
 
 .emptyAction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
   margin-top: var(--s-3);
 }
 

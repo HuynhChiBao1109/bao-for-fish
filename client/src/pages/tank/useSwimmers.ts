@@ -50,6 +50,8 @@ type View = {
   pelletClass: string;
   label: HTMLElement | null;
   labelHalf: number;
+  /** Whether the name tag currently sits above its fish. */
+  labelAbove: boolean;
   selectedId: number | null;
 };
 
@@ -71,8 +73,11 @@ function paint(engine: SwimEngine, view: View) {
 
     if (swimmer.id === view.selectedId && view.label) {
       const lift = swimmer.size * scale * 0.33 + 8;
-      // Above the fish, unless that would leave the tank: then below it.
-      const above = y - lift > 34;
+      // Above the fish, unless the tag would cross the waterline: then below it.
+      // It only moves back once there is room to spare, so it never flickers between the two.
+      const room = y - lift - 26 - SCENE.surface * scale;
+      if (view.labelAbove ? room < 0 : room > 22) view.labelAbove = !view.labelAbove;
+      const above = view.labelAbove;
       const labelX = Math.min(view.width - view.labelHalf - 10, Math.max(view.labelHalf + 10, x));
       const labelY = above ? y - lift : y + lift;
       view.label.style.transform = `translate3d(${labelX.toFixed(1)}px,${labelY.toFixed(1)}px,0) translate(-50%,${above ? "-100%" : "0"})`;
@@ -150,6 +155,7 @@ export function useSwimmers({ stageRef, size, reducedMotion, specs, selectedId, 
       pelletClass,
       label,
       labelHalf: label ? label.offsetWidth / 2 : 0,
+      labelAbove: viewRef.current?.labelAbove ?? true,
       selectedId,
     };
     // A rebuilt node starts at the sprite's default tail rate.

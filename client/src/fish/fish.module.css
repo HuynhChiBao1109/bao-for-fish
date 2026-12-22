@@ -18,19 +18,22 @@
   background: radial-gradient(120% 90% at 22% -10%, rgba(190, 255, 244, 0.34), transparent 62%);
 }
 
+/* A page that needs another size sets --plate-width / --plate-height on its own class. */
 .plate[data-size="sm"] {
-  width: 72px;
-  height: 52px;
+  width: var(--plate-width, 72px);
+  height: var(--plate-height, 52px);
   flex: none;
   border-radius: var(--r-control);
 }
 
 .plate[data-size="md"] {
-  height: 132px;
+  width: var(--plate-width, auto);
+  height: var(--plate-height, 132px);
 }
 
 .plate[data-size="lg"] {
-  height: clamp(200px, 30vw, 280px);
+  width: var(--plate-width, auto);
+  height: var(--plate-height, clamp(200px, 30vw, 280px));
   border-radius: var(--r-stage);
 }
 
@@ -108,12 +111,12 @@ button.tile:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+/* Species names run long; a tile lets the line wrap instead of cutting it. */
 .tileMeta {
-  overflow: hidden;
   color: var(--mist);
   font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .tileTags {

@@ -1,20 +1,4 @@
 /* ------------------------------------------------------------------ Header */
-.balance {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  height: 38px;
-  padding: 0 var(--s-4);
-  border-radius: var(--r-control);
-  background: var(--glass-soft);
-  color: var(--mist);
-  font-size: var(--text-sm);
-}
-
-.balance > span {
-  font-size: var(--text-md);
-}
-
 /* ------------------------------------------------------------------ Layout */
 .layout {
   display: grid;

@@ -4,8 +4,7 @@ import type { Fish } from "../../api/types";
 import { diseaseLabel, stageLabel } from "../../fish/labels";
 import { formatDuration } from "../../lib/format";
 import { useNow } from "../../state/useResource";
-import { Panel, Tag } from "../../ui";
-import LinkButton from "./LinkButton";
+import { ButtonLink, Panel, Tag } from "../../ui";
 import { breedingState } from "./profile";
 import styles from "./profile.module.css";
 
@@ -40,7 +39,7 @@ export default function BreedingStatusPanel({ fish }: { fish: Fish }) {
         </p>
       )}
       <div className={styles.panelAction}>
-        {state.kind === "ready" ? <LinkButton to={`/hatchery?parent=${fish.id}`}>Choose a mate</LinkButton> : <Link to="/hatchery">Open the hatchery</Link>}
+        {state.kind === "ready" ? <ButtonLink to={`/hatchery?parent=${fish.id}`}>Choose a mate</ButtonLink> : <Link to="/hatchery">Open the hatchery</Link>}
       </div>
     </Panel>
   );

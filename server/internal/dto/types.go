@@ -97,8 +97,11 @@ type TankEquipment struct {
 	FilterCondition   int     `json:"filter_condition"`
 	HeaterLevel       int     `json:"heater_level"`
 	TargetTemperature float64 `json:"target_temperature"`
-	AirPumpLevel      int     `json:"air_pump_level"`
-	LightOn           bool    `json:"light_on"`
+	// MaxTargetTemperature is the warmest target the fitted heater can hold,
+	// in °C; null when the tank has no heater.
+	MaxTargetTemperature *float64 `json:"max_target_temperature"`
+	AirPumpLevel         int      `json:"air_pump_level"`
+	LightOn              bool     `json:"light_on"`
 }
 
 type TankDecor struct {

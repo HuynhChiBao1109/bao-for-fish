@@ -1,7 +1,6 @@
 import type { Fish } from "../../api/types";
 import { useCatalog } from "../../state/store";
-import { Panel, Tag } from "../../ui";
-import LinkButton from "./LinkButton";
+import { ButtonLink, Panel, Tag } from "../../ui";
 import styles from "./profile.module.css";
 
 /** Selling for pearls. Only off-chain fish can be listed on the in-game market. */
@@ -14,7 +13,7 @@ export default function MarketPanel({ fish }: { fish: Fish }) {
       <Panel title="Market" aside={<Tag tone="warn">Listed</Tag>}>
         <p>{fish.name} is listed on the market. Until it sells or you take it back, it cannot be cared for or bred.</p>
         <div className={styles.panelAction}>
-          <LinkButton to="/market">Open the market</LinkButton>
+          <ButtonLink to="/market">Open the market</ButtonLink>
         </div>
       </Panel>
     );
@@ -36,7 +35,7 @@ export default function MarketPanel({ fish }: { fish: Fish }) {
         Offer {fish.name} to other keepers for pearls. The market keeps <span className="num">{rules.market_fee_percent}%</span> of the sale.
       </p>
       <div className={styles.panelAction}>
-        <LinkButton to={`/market?sell=${fish.id}`}>List on the market</LinkButton>
+        <ButtonLink to={`/market?sell=${fish.id}`}>List on the market</ButtonLink>
       </div>
     </Panel>
   );

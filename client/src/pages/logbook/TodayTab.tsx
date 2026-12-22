@@ -217,7 +217,7 @@ function RenameDialog({ current, onClose }: { current: string; onClose: () => vo
         }}
       >
         <Field label="Keeper name" hint="2 to 40 characters." error={trimmed.length > 0 && !valid ? "Use 2 to 40 characters." : undefined}>
-          <TextInput value={name} maxLength={40} onChange={(event) => setName(event.target.value)} autoFocus autoComplete="off" />
+          <TextInput value={name} maxLength={40} onChange={(event) => setName(event.target.value)} autoFocusInDialog autoComplete="off" />
         </Field>
       </form>
     </Dialog>

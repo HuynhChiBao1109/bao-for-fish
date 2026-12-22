@@ -11,7 +11,7 @@ import FishPlate from "../../fish/FishPlate";
 import FishSprite from "../../fish/FishSprite";
 import { FishRow, FishTile } from "../../fish/FishTile";
 import { ChainTag, ConditionTag, DiseaseTag, RarityTag, StageTag } from "../../fish/tags";
-import { Button, Dialog, EmptyState, Field, Meter, Panel, Pearls, RangeGauge, Select, Stat, Tabs, Tag, TextInput } from "../../ui";
+import { Button, ButtonLink, Dialog, EmptyState, Field, Meter, Panel, Pearls, RangeGauge, Select, Stat, Tabs, Tag, TextInput } from "../../ui";
 import styles from "./kit.module.css";
 
 const bodies: BodyShape[] = ["guppy", "tetra", "betta", "angel", "goldfish", "koi", "discus", "arowana"];
@@ -143,6 +143,10 @@ export default function KitPage() {
             <Button busy>Saving</Button>
             <Button size="sm">Small</Button>
             <Button onClick={() => setOpen(true)}>Open dialog</Button>
+            <ButtonLink to="/tank">Open the tank</ButtonLink>
+            <ButtonLink href="https://metamask.io" variant="quiet">
+              Get a wallet
+            </ButtonLink>
           </div>
           <div className={styles.rowWrap}>
             <RarityTag rarity="common" />

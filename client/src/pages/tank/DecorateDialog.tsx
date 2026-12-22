@@ -53,7 +53,8 @@ export default function DecorateDialog({ draft, tank, fish, onChange, onSave, on
     >
       <div className={styles.decor}>
         <div className={styles.decorPreview}>
-          <TankStage tank={{ ...tank, decor: draft }} fish={fish} preview />
+          {/* Always lit here: a light theme cannot be judged with the lamp off. */}
+          <TankStage tank={{ ...tank, decor: draft, equipment: { ...tank.equipment, light_on: true } }} fish={fish} preview />
         </div>
 
         <div className={styles.decorOptions}>
