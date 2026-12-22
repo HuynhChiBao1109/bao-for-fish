@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +13,7 @@ import (
 
 	"server/config"
 	"server/internal/auth"
+	"server/internal/chain"
 	"server/internal/clock"
 	"server/internal/database"
 	"server/internal/handler"
@@ -43,7 +45,9 @@ func main() {
 	}
 
 	repo := repository.New(db)
-	game := service.New(repo, auth.NewTokens(cfg.JWT.SecretKey, clk), service.SettingsFrom(cfg), service.Options{Clock: clk})
+	options := service.Options{Clock: clk}
+	connectChain(cfg.Chain, &options)
+	game := service.New(repo, auth.NewTokens(cfg.JWT.SecretKey, clk), service.SettingsFrom(cfg), options)
 
 	startup, cancelStartup := context.WithTimeout(context.Background(), 2*time.Minute)
 	if err := prepare(startup, game); err != nil {
@@ -65,12 +69,18 @@ func main() {
 		slog.Info("Bao for Fish API started",
 			"address", server.Addr,
 			"environment", cfg.Server.Env,
-			"minting_enabled", cfg.Chain.Enabled(),
+			"minting_enabled", game.ChainEnabled(),
 		)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fatal("http server failed", err)
 		}
 	}()
+
+	// Never part of the startup: a slow or unreachable node must not keep
+	// the game from starting.
+	if game.ChainEnabled() {
+		go checkChain(game)
+	}
 
 	shutdownSignal := make(chan os.Signal, 1)
 	signal.Notify(shutdownSignal, syscall.SIGINT, syscall.SIGTERM)
@@ -93,6 +103,65 @@ func prepare(ctx context.Context, game *service.Service) error {
 		return err
 	}
 	return game.EnsureHouseStock(ctx)
+}
+
+// connectChain builds the voucher signer and the contract reader from the
+// configuration and puts them into the service options. When a setting is
+// missing or unusable it logs why and leaves both out: the game then runs
+// with minting switched off. Nothing is sent to the node here, and the
+// minter key never appears in a log line: the errors of package chain do not
+// contain it.
+func connectChain(cfg config.ChainSetting, options *service.Options) {
+	if !cfg.Enabled() {
+		if cfg.RPCURL != "" || cfg.ContractAddress != "" || cfg.MinterPrivateKey != "" {
+			slog.Warn("minting is switched off: BLOCKCHAIN_RPC, CONTRACT_ADDRESS and MINTER_PRIVATE_KEY must all be set",
+				"blockchain_rpc_set", cfg.RPCURL != "",
+				"contract_address_set", cfg.ContractAddress != "",
+				"minter_private_key_set", cfg.MinterPrivateKey != "",
+			)
+		}
+		return
+	}
+	signer, err := chain.NewSigner(cfg.MinterPrivateKey, big.NewInt(cfg.ChainID), cfg.ContractAddress)
+	if err != nil {
+		slog.Error("minting is switched off: MINTER_PRIVATE_KEY, CHAIN_ID or CONTRACT_ADDRESS cannot be used", "error", err)
+		return
+	}
+	rpc, err := chain.NewRPCClient(cfg.RPCURL)
+	if err != nil {
+		slog.Error("minting is switched off: BLOCKCHAIN_RPC cannot be used", "error", err)
+		return
+	}
+	reader, err := chain.NewHTTPReader(rpc, cfg.ContractAddress)
+	if err != nil {
+		slog.Error("minting is switched off: CONTRACT_ADDRESS cannot be used", "error", err)
+		return
+	}
+	options.Signer, options.Chain = signer, reader
+	slog.Info("minting is switched on",
+		"chain_id", cfg.ChainID,
+		"contract", chain.AddressHex(signer.Contract()),
+		"minter", chain.AddressHex(signer.Address()),
+		"voucher_ttl", config.ClampVoucherTTL(cfg.VoucherTTL).String(),
+	)
+}
+
+// checkChain asks the node, once and in the background, whether it serves
+// the configured chain and whether the minter key may mint. It only logs.
+func checkChain(game *service.Service) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	problems, err := game.CheckChainSetup(ctx)
+	switch {
+	case err != nil:
+		slog.Warn("the blockchain setup could not be checked; mint and sync requests answer CHAIN_UNAVAILABLE while the node cannot be reached", "error", err)
+	case len(problems) == 0:
+		slog.Info("blockchain setup checked: the node serves the configured chain and the minter key holds MINTER_ROLE")
+	default:
+		for _, problem := range problems {
+			slog.Warn("blockchain setup problem: " + problem)
+		}
+	}
 }
 
 func fatal(message string, err error) {

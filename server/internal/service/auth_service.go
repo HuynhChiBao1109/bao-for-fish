@@ -182,6 +182,9 @@ func (s *Service) VerifyWallet(ctx context.Context, walletAddress, signature, gu
 	if err != nil {
 		return nil, err
 	}
+	// The wallet may hold fish this keeper does not have yet, or have sent
+	// some away. Never a reason to refuse the sign-in.
+	s.syncAtSignIn(ctx, player)
 	return s.session(ctx, player, created)
 }
 
@@ -211,8 +214,8 @@ func (s *Service) session(ctx context.Context, player *model.Player, created boo
 // switched on.
 func (s *Service) ChainConfig() dto.ChainConfig {
 	chain := s.settings.Chain
-	return dto.ChainConfig{
-		Enabled:         chain.Enabled(),
+	result := dto.ChainConfig{
+		Enabled:         s.ChainEnabled(),
 		ChainID:         chain.ChainID,
 		ChainName:       chain.Name,
 		CurrencySymbol:  chain.CurrencySymbol,
@@ -220,11 +223,19 @@ func (s *Service) ChainConfig() dto.ChainConfig {
 		ExplorerURL:     chain.ExplorerURL,
 		ContractAddress: chain.ContractAddress,
 	}
+	if result.Enabled {
+		// The address in the form vouchers and fish carry it.
+		result.ContractAddress = s.contractHex()
+	}
+	return result
 }
 
-// ChainEnabled reports whether the server can mint. Blockchain features
-// answer CHAIN_DISABLED when it is false.
-func (s *Service) ChainEnabled() bool { return s.settings.Chain.Enabled() }
+// ChainEnabled reports whether the server can mint: it was given a voucher
+// signer and a chain reader that fit together. Setting the three variables
+// is not enough: a minter key or contract address that cannot be parsed
+// leaves minting off. Blockchain features answer CHAIN_DISABLED when it is
+// false.
+func (s *Service) ChainEnabled() bool { return s.signer != nil && s.chain != nil }
 
 // Catalog returns the public reference data.
 func (s *Service) Catalog() dto.Catalog { return dto.NewCatalog() }

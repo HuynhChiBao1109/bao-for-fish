@@ -44,7 +44,10 @@ func TestMain(m *testing.M) {
 // hours, so tests can reason about disease buckets (00, 06, 12, 18 UTC).
 var testStart = time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 
-const testSecret = "test-secret"
+const (
+	testSecret    = "test-secret"
+	testPublicAPI = "https://api.fish.example/api/v1"
+)
 
 // setup changes how a harness is built.
 type setup struct {
@@ -58,6 +61,9 @@ type setup struct {
 	// before runs on the empty database, before the migration: the place to
 	// build the tables and rows of an older version.
 	before func(db *gorm.DB)
+	// signer and reader switch minting on; see withContract.
+	signer service.VoucherSigner
+	reader service.ChainReader
 }
 
 // harness is the whole API on an in-memory database with a clock the test
@@ -100,8 +106,9 @@ func newHarness(t *testing.T, changes ...func(*setup)) *harness {
 		SeedDemoData:    cfg.demo,
 		WalletSession:   24 * time.Hour,
 		FrontendOrigins: cfg.origins,
+		PublicAPIURL:    testPublicAPI,
 		Chain:           cfg.chain,
-	}, service.Options{Clock: clk, Rolls: cfg.rolls, Seed: 20260302})
+	}, service.Options{Clock: clk, Rolls: cfg.rolls, Seed: 20260302, Signer: cfg.signer, Chain: cfg.reader, ReceiptWait: -1})
 	if err := game.SeedCatalog(t.Context()); err != nil {
 		t.Fatalf("seed catalog: %v", err)
 	}

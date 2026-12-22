@@ -8,10 +8,6 @@ import (
 )
 
 // New builds the router. origins are the allowed frontend origins ("*" for any).
-//
-// To add blockchain endpoints, register them in registerChainRoutes: it
-// receives the group that requires a session, and
-// middleware.RequireWalletKeeper() turns guests away with WALLET_REQUIRED.
 func New(h *handler.Handler, authenticator middleware.Authenticator, origins []string) *gin.Engine {
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
@@ -69,15 +65,19 @@ func New(h *handler.Handler, authenticator middleware.Authenticator, origins []s
 	return router
 }
 
-// registerChainRoutes is where the blockchain endpoints go. They are not
-// implemented yet:
+// registerChainRoutes adds the blockchain endpoints. GET /chain/config is
+// served with the other public routes above.
 //
-//	POST /fish/:id/mint/voucher   keeper + RequireWalletKeeper
-//	POST /fish/:id/mint/confirm   keeper + RequireWalletKeeper
-//	POST /chain/sync              keeper + RequireWalletKeeper
-//	GET  /metadata/fish/:tokenId  public, raw ERC-721 metadata (no envelope)
-//
-// GET /chain/config is already served above.
+// Minting and the ownership check need a wallet: a guest is turned away with
+// WALLET_REQUIRED. The two token routes are public and answer in the shape
+// the ERC-721 metadata standard defines, without the API envelope, because
+// wallets and marketplaces read them.
 func registerChainRoutes(public, keeper *gin.RouterGroup, h *handler.Handler) {
-	_, _, _ = public, keeper, h
+	public.GET("/metadata/fish/:tokenId", h.TokenMetadata)
+	public.GET("/metadata/fish/:tokenId/image.svg", h.TokenImage)
+
+	wallet := keeper.Group("", middleware.RequireWalletKeeper())
+	wallet.POST("/fish/:id/mint/voucher", h.MintVoucher)
+	wallet.POST("/fish/:id/mint/confirm", h.ConfirmMint)
+	wallet.POST("/chain/sync", h.SyncChain)
 }

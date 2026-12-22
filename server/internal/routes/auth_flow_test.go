@@ -10,6 +10,7 @@ import (
 
 	"server/config"
 	"server/internal/auth"
+	"server/internal/chain/chaintest"
 	"server/internal/dto"
 	"server/internal/model"
 )
@@ -63,22 +64,33 @@ func TestChainConfig(t *testing.T) {
 		t.Fatalf("chain config = %+v, want %+v", chain, want)
 	}
 
-	// Minting is on only when the RPC, the contract and the minter key are all set.
-	partial := newHarness(t, func(s *setup) {
-		s.chain.RPCURL, s.chain.ContractAddress = "https://rpc.example", "0x00000000000000000000000000000000000000aa"
-	})
-	partial.ok(http.MethodGet, "/chain/config", "", nil, &chain)
-	if chain.Enabled {
-		t.Fatal("minting must stay off without a minter key")
-	}
-	full := newHarness(t, func(s *setup) {
+	// Setting the three variables is not enough: minting is on only when a
+	// voucher signer and a chain reader were actually built from them. Here
+	// the minter key is not a key, so the server runs with minting off.
+	unusable := newHarness(t, func(s *setup) {
 		s.chain.RPCURL, s.chain.ContractAddress, s.chain.MinterPrivateKey = "https://rpc.example", "0x00000000000000000000000000000000000000aa", "0xabc"
 	})
-	full.ok(http.MethodGet, "/chain/config", "", nil, &chain)
-	if !chain.Enabled || chain.ContractAddress != "0x00000000000000000000000000000000000000aa" {
-		t.Fatalf("chain config = %+v, want enabled with the contract address", chain)
+	unusable.ok(http.MethodGet, "/chain/config", "", nil, &chain)
+	if chain.Enabled {
+		t.Fatalf("chain config = %+v, want minting off without a usable signer", chain)
 	}
-	if strings.Contains(full.call(http.MethodGet, "/chain/config", "", nil).Raw, "0xabc") {
+
+	full := newHarness(t, withContract(chaintest.New()), func(s *setup) { s.chain.ExplorerURL = "" })
+	full.ok(http.MethodGet, "/chain/config", "", nil, &chain)
+	want = dto.ChainConfig{
+		Enabled: true, ChainID: chaintest.ChainID, ChainName: "Hardhat Local", CurrencySymbol: "ETH",
+		RPCURL: "http://127.0.0.1:8545", ExplorerURL: "", ContractAddress: chaintest.ContractAddress,
+	}
+	if chain != want {
+		t.Fatalf("chain config = %+v, want %+v", chain, want)
+	}
+	// An empty explorer URL is sent as an empty string, not left out.
+	raw := full.call(http.MethodGet, "/chain/config", "", nil).Raw
+	if !strings.Contains(raw, `"explorer_url":""`) {
+		t.Fatalf("chain config must carry an empty explorer_url: %s", raw)
+	}
+	if strings.Contains(raw+unusable.call(http.MethodGet, "/chain/config", "", nil).Raw, "0xabc") ||
+		strings.Contains(strings.ToLower(raw), strings.TrimPrefix(chaintest.MinterKey, "0x")) {
 		t.Fatal("the minter key must never be sent to clients")
 	}
 }
@@ -125,13 +137,10 @@ func TestProtectedRoutesNeedASession(t *testing.T) {
 	h.fail(http.MethodGet, "/bootstrap", guest.Token, nil, http.StatusUnauthorized, "UNAUTHORIZED")
 }
 
-func TestBlockchainAndRetiredRoutesAreNotServed(t *testing.T) {
+func TestRetiredRoutesAreNotServed(t *testing.T) {
 	h := newHarness(t)
 	guest := h.guest()
 	for _, route := range []struct{ method, path string }{
-		// Left for the blockchain work.
-		{http.MethodPost, "/fish/1/mint/voucher"}, {http.MethodPost, "/fish/1/mint/confirm"},
-		{http.MethodPost, "/chain/sync"}, {http.MethodGet, "/metadata/fish/1"},
 		// Endpoints of the first version.
 		{http.MethodPost, "/session/wallet"}, {http.MethodPost, "/demo/bootstrap"},
 		{http.MethodPost, "/fish/1/care"}, {http.MethodPost, "/decorations/1/purchase"},

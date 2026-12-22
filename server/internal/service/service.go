@@ -6,6 +6,7 @@ package service
 import (
 	crand "crypto/rand"
 	"encoding/binary"
+	"log/slog"
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
@@ -25,9 +26,13 @@ type Settings struct {
 	// WalletSession is how long a wallet sign-in lasts.
 	WalletSession time.Duration
 	// FrontendOrigins are the allowed origins ("*" for any); the first one
-	// is the URI named in sign-in messages when the request has no Origin.
+	// is the URI named in sign-in messages when the request has no Origin,
+	// and the site token metadata links back to.
 	FrontendOrigins []string
-	Chain           config.ChainSetting
+	// PublicAPIURL is where this API is reachable from outside, ending in
+	// /api/v1. Token metadata builds its image URL from it.
+	PublicAPIURL string
+	Chain        config.ChainSetting
 }
 
 // SettingsFrom reads the service settings out of the loaded configuration.
@@ -36,6 +41,7 @@ func SettingsFrom(cfg config.Config) Settings {
 		SeedDemoData:    cfg.App.SeedDemoData,
 		WalletSession:   cfg.JWT.ExpirationTime,
 		FrontendOrigins: cfg.App.FrontendOrigins(),
+		PublicAPIURL:    cfg.App.PublicAPIURL,
 		Chain:           cfg.Chain,
 	}
 }
@@ -51,6 +57,15 @@ type Options struct {
 	// Seed seeds the generator for genes, egg rolls and market stock
 	// (default: a random seed).
 	Seed uint64
+	// Signer signs mint vouchers and Chain reads the fish contract. Minting
+	// is switched on only when both are given and agree on the contract and
+	// the chain; leave them nil to run without a blockchain.
+	Signer VoucherSigner
+	Chain  ChainReader
+	// ReceiptWait is how long a mint confirmation waits for its transaction
+	// to reach a block before it answers TX_NOT_CONFIRMED (default: 4
+	// seconds; negative: do not wait).
+	ReceiptWait time.Duration
 }
 
 // Service implements the game on top of the repository.
@@ -63,6 +78,16 @@ type Service struct {
 	settings Settings
 	// houseID caches the id of the system keeper that stocks the market.
 	houseID atomic.Uint64
+
+	// signer and chain are both set or both nil: see ChainEnabled.
+	signer      VoucherSigner
+	chain       ChainReader
+	receiptWait time.Duration
+	// signInBudget is what a wallet sign-in may spend checking the chain.
+	signInBudget time.Duration
+	// custodianID caches the id of the system keeper that holds fish whose
+	// token belongs to a wallet without a keeper.
+	custodianID atomic.Uint64
 }
 
 func New(repo *repository.Repository, tokens *auth.Tokens, settings Settings, options Options) *Service {
@@ -84,14 +109,30 @@ func New(repo *repository.Repository, tokens *auth.Tokens, settings Settings, op
 	if settings.WalletSession <= 0 {
 		settings.WalletSession = 24 * time.Hour
 	}
-	return &Service{
-		repo:     repo,
-		clock:    options.Clock,
-		tokens:   tokens,
-		rolls:    options.Rolls,
-		rng:      &lockedRand{rand: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))},
-		settings: settings,
+	settings.Chain.VoucherTTL = config.ClampVoucherTTL(settings.Chain.VoucherTTL)
+	if options.ReceiptWait == 0 {
+		options.ReceiptWait = defaultReceiptWait
 	}
+
+	service := &Service{
+		repo:        repo,
+		clock:       options.Clock,
+		tokens:      tokens,
+		rolls:       options.Rolls,
+		rng:         &lockedRand{rand: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))},
+		settings:    settings,
+		receiptWait: options.ReceiptWait,
+
+		signInBudget: signInSyncBudget,
+	}
+	if options.Signer != nil && options.Chain != nil {
+		if problem := chainMismatch(options.Signer, options.Chain, settings.Chain.ChainID); problem != "" {
+			slog.Error("minting is switched off: " + problem)
+		} else {
+			service.signer, service.chain = options.Signer, options.Chain
+		}
+	}
+	return service
 }
 
 // Repository exposes the data layer to code that extends the service.
