@@ -4,7 +4,7 @@
  * repeatable random source and the hook that lets ordinary lit materials
  * catch caustics and sway.
  */
-import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UniformsLib, UniformsUtils, UnsignedByteType, Vector3 } from "three";
+import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UniformsLib, UniformsUtils, UnsignedByteType, Vector3, Vector4 } from "three";
 import type { IUniform, MeshStandardMaterial, Texture } from "three";
 
 import { SURFACE_Y } from "../contract";
@@ -14,6 +14,8 @@ import type { EnvFrame, TankDims } from "../contract";
 export const LAMP = { y: SURFACE_Y + 1.12, z: -3.4, halfDepth: 0.5 };
 /** How far the mirrored floor and surface run past a side pane, to fill what the glass reflects. */
 export const MIRROR_REACH = 6;
+/** How many floating leaves can shade the sand (its shader loops over them). */
+export const MAX_SHADE = 16;
 
 type Uniforms = {
   uTime: IUniform<number>;
@@ -34,6 +36,9 @@ type Uniforms = {
   uEye: IUniform<Vector3>;
   uCaustics: IUniform<Texture | null>;
   uNoise: IUniform<Texture>;
+  /** Shade thrown on the sand from above: x, z, radius and strength of each patch. */
+  uShade: IUniform<Vector4[]>;
+  uShadeCount: IUniform<number>;
 };
 
 export type Shared = {
@@ -63,6 +68,8 @@ export function createShared(dims: TankDims): Shared {
     uEye: { value: new Vector3(0, 0.7, 15) },
     uCaustics: { value: null },
     uNoise: { value: noise },
+    uShade: { value: Array.from({ length: MAX_SHADE }, () => new Vector4(0, 0, 1, 0)) },
+    uShadeCount: { value: 0 },
   };
   return {
     uniforms,
@@ -160,8 +167,12 @@ export type TankMaterialOptions = {
   glow?: IUniform<Color>;
   /** How strongly caustics play on it; 0 for things above the water. */
   caustics?: number;
-  /** Extra GLSL run on `diffuseColor` before lighting; it may use `vEnvWorld` and everything in `ENV_GLSL`. */
+  /** Extra GLSL run on `diffuseColor` before lighting; it may use `vEnvWorld` and everything in `ENV_GLSL`, and lower `envShade`. */
   tint?: string;
+  /** Declarations the `tint` code needs. */
+  pars?: string;
+  /** Thin leaves let light through: this much of the lamp shows on a face whichever way it looks. */
+  translucent?: number;
 };
 
 /**
@@ -170,7 +181,7 @@ export type TankMaterialOptions = {
  * its environment map already reach it as they are.
  */
 export function tankMaterial<T extends MeshStandardMaterial>(material: T, shared: Shared, options: TankMaterialOptions = {}): T {
-  const { sway = false, glow, caustics = 1, tint = "" } = options;
+  const { sway = false, glow, caustics = 1, tint = "", pars = "", translucent = 0 } = options;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared.uniforms);
     if (glow) shader.uniforms.uEmit = glow;
@@ -205,11 +216,14 @@ export function tankMaterial<T extends MeshStandardMaterial>(material: T, shared
         /* glsl */ `#include <common>
         varying vec3 vEnvWorld;
         ${glow ? "uniform vec3 uEmit;\nvarying float vEnvGlow;" : ""}
-        ${ENV_GLSL}`,
+        ${ENV_GLSL}
+        ${pars}`,
       )
       .replace(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
+        // How much of the lamp reaches this point: 1 in the open, less under something that floats above.
+        float envShade = 1.0;
         ${tint}`,
       )
       .replace(
@@ -223,15 +237,16 @@ export function tankMaterial<T extends MeshStandardMaterial>(material: T, shared
           // Light comes from above: faces that look up catch the net, walls only a little of it.
           float envFacing = mix(0.28, 1.0, smoothstep(-0.35, 0.75, envNormal.y));
           float envWet = 1.0 - smoothstep(SURFACE_Y - 0.06, SURFACE_Y + 0.02, envPoint.y);
-          float envNet = causticAt(envPoint) * lampPool(envPoint) * envFacing * envWet;
+          float envNet = causticAt(envPoint) * lampPool(envPoint) * envFacing * envWet * envShade;
           totalEmissiveRadiance += diffuseColor.rgb * uRay * (envNet * uGlow * ${caustics.toFixed(3)});
         }`
             : ""
         }
+        ${translucent > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * uKey * (uLit * ${translucent.toFixed(3)});` : ""}
         ${glow ? "totalEmissiveRadiance += uEmit * vEnvGlow;" : ""}`,
       );
   };
-  material.customProgramCacheKey = () => `tank-env|${sway}|${glow ? 1 : 0}|${caustics}|${tint}`;
+  material.customProgramCacheKey = () => `tank-env|${sway}|${glow ? 1 : 0}|${caustics}|${translucent}|${tint}|${pars}`;
   return material;
 }
 

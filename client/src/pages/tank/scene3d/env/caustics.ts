@@ -81,8 +81,8 @@ export function createCaustics(): Caustics {
         surface(vUv - slope, slope, curve);
         float squeeze = (1.0 + curve.x) * (1.0 + curve.y) - curve.z * curve.z;
         // Where the rays are squeezed together the light piles up; where they spread it thins.
-        float light = 1.0 / (abs(squeeze) + 0.1);
-        float net = clamp((light - 0.75) * 0.2, 0.0, 1.0);
+        float light = 1.0 / (abs(squeeze) + 0.075);
+        float net = clamp((light - 0.8) * 0.17, 0.0, 1.0);
         gl_FragColor = vec4(vec3(net), 1.0);
       }
     `,

@@ -46,12 +46,6 @@ var rarityColours = map[string]string{
 	"legendary": "#ffc861",
 }
 
-// Positions of the pattern marks, from FishSprite.tsx.
-var (
-	stripeXs = []float64{150, 128, 106, 86}
-	spots    = [][3]float64{{140, 47, 5}, {124, 58, 6}, {108, 46, 5}, {98, 66, 5}, {128, 74, 4.5}, {147, 69, 4}, {112, 72, 4}}
-)
-
 // SVG draws the fish as a standalone 600 × 600 SVG document.
 //
 // The output depends only on its argument. Every piece of text is cleaned
@@ -80,9 +74,6 @@ func SVG(fish Fish) []byte {
 	if fish.InGame {
 		shape = shapeFor(fish.Body)
 	}
-	secondary := colour(fish.Secondary, defaultSecondary)
-	gradient := fish.InGame && fish.Pattern == "gradient"
-
 	b.WriteString(`<defs>`)
 	b.WriteString(`<linearGradient id="bf-water" x1="0" y1="0" x2="0" y2="1">` +
 		`<stop offset="0" stop-color="#17899a"/><stop offset="0.58" stop-color="#0c5873"/><stop offset="1" stop-color="#093f5b"/>` +
@@ -94,12 +85,7 @@ func SVG(fish Fish) []byte {
 		`<stop offset="0" stop-color="#061c26" stop-opacity="0"/><stop offset="1" stop-color="#061c26" stop-opacity="0.6"/>` +
 		`</linearGradient>`)
 	if fish.InGame {
-		b.WriteString(`<clipPath id="bf-body"><path d="` + shape.body + `"/></clipPath>`)
-	}
-	if gradient {
-		b.WriteString(`<linearGradient id="bf-fade" x1="60" y1="0" x2="150" y2="0" gradientUnits="userSpaceOnUse">` +
-			`<stop offset="0" stop-color="` + secondary + `" stop-opacity="0.95"/><stop offset="1" stop-color="` + secondary + `" stop-opacity="0"/>` +
-			`</linearGradient>`)
+		writeFishDefs(&b, fish, shape)
 	}
 	b.WriteString(`</defs>`)
 
@@ -124,12 +110,83 @@ func SVG(fish Fish) []byte {
 	return []byte(b.String())
 }
 
+// writeFishDefs writes the sprite's clip path and gradients, as FishSprite.tsx
+// defines them: the fins' fade, the light on the body, the pattern's and the
+// shimmer's paint.
+func writeFishDefs(b *strings.Builder, fish Fish, shape fishShape) {
+	primary := colour(fish.Primary, defaultPrimary)
+	secondary := colour(fish.Secondary, defaultSecondary)
+	accent := colour(fish.Accent, defaultAccent)
+	art := artFor(fish.Body)
+	back := shadowOf(primary)
+
+	b.WriteString(`<clipPath id="bf-body"><path d="` + shape.body + `"/></clipPath>`)
+
+	// A membrane is dense and deep where it leaves the body, and clear and
+	// bright at its edge. The tail fades from its root on the right, the
+	// dorsal fin upward, the ventral and pectoral fins downward.
+	fade := `<stop offset="0" stop-color="` + shadowOf(accent) + `" stop-opacity="0.97"/>` +
+		`<stop offset="0.4" stop-color="` + accent + `" stop-opacity="0.9"/>` +
+		`<stop offset="1" stop-color="` + glowOf(accent) + `" stop-opacity="0.68"/>`
+	b.WriteString(`<linearGradient id="bf-tail" x1="1" y1="0" x2="0" y2="0">` + fade + `</linearGradient>`)
+	b.WriteString(`<linearGradient id="bf-core" x1="1" y1="0" x2="0" y2="0">` +
+		`<stop offset="0" stop-color="` + secondary + `" stop-opacity="0.5"/><stop offset="1" stop-color="` + secondary + `" stop-opacity="0.06"/>` +
+		`</linearGradient>`)
+	b.WriteString(`<linearGradient id="bf-up" x1="0" y1="1" x2="0" y2="0">` + fade + `</linearGradient>`)
+	b.WriteString(`<linearGradient id="bf-down" x1="0" y1="0" x2="0" y2="1">` + fade + `</linearGradient>`)
+
+	// Light from above: a deep back, a pale belly, and a soft highlight on
+	// the upper flank.
+	b.WriteString(`<linearGradient id="bf-form" x1="0" y1="0" x2="0" y2="1">` +
+		`<stop offset="0" stop-color="` + back + `" stop-opacity="0.82"/><stop offset="0.22" stop-color="` + back + `" stop-opacity="0.4"/>` +
+		`<stop offset="0.48" stop-color="` + back + `" stop-opacity="0"/>` +
+		`<stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.44"/>` +
+		`</linearGradient>`)
+	b.WriteString(`<radialGradient id="bf-gloss" cx="0" cy="0" r="1" gradientTransform="translate(0.57 0.29) scale(0.32 0.13)">` +
+		`<stop offset="0" stop-color="#ffffff" stop-opacity="0.64"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.26"/>` +
+		`<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>` +
+		`</radialGradient>`)
+
+	switch fish.Pattern {
+	case "stripes":
+		b.WriteString(`<linearGradient id="bf-bars" x1="0" y1="0" x2="0" y2="1">` +
+			`<stop offset="0" stop-color="` + secondary + `" stop-opacity="0.92"/><stop offset="0.5" stop-color="` + secondary + `" stop-opacity="0.8"/>` +
+			`<stop offset="0.9" stop-color="` + secondary + `" stop-opacity="0"/>` +
+			`</linearGradient>`)
+	case "gradient":
+		b.WriteString(`<linearGradient id="bf-blend" x1="0" y1="0.3" x2="0.82" y2="0.6">` +
+			`<stop offset="0" stop-color="` + secondary + `" stop-opacity="0.96"/><stop offset="0.45" stop-color="` + secondary + `" stop-opacity="0.62"/>` +
+			`<stop offset="1" stop-color="` + secondary + `" stop-opacity="0"/>` +
+			`</linearGradient>`)
+	}
+
+	// Shimmer: a band of pearl across the flank, aqua on one side and rose
+	// on the other, with a thin echo behind it.
+	if fish.Shimmer {
+		box := art.box
+		b.WriteString(`<linearGradient id="bf-sheen" x1="` + fixed1(box.x+float64(box.w*0.24)) + `" y1="` + num(box.y) +
+			`" x2="` + fixed1(box.x+float64(box.w*0.76)) + `" y2="` + num(box.y+box.h) + `" gradientUnits="userSpaceOnUse">` +
+			`<stop offset="0.14" stop-color="#8dfff0" stop-opacity="0"/><stop offset="0.3" stop-color="#8dfff0" stop-opacity="0.4"/>` +
+			`<stop offset="0.4" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="0.5" stop-color="#ffc4f0" stop-opacity="0.42"/>` +
+			`<stop offset="0.62" stop-color="#ffe7a0" stop-opacity="0"/><stop offset="0.72" stop-color="#ffffff" stop-opacity="0"/>` +
+			`<stop offset="0.77" stop-color="#ffffff" stop-opacity="0.38"/><stop offset="0.82" stop-color="#ffffff" stop-opacity="0"/>` +
+			`</linearGradient>`)
+	}
+}
+
 // writeFish draws the sprite, element for element as FishSprite.tsx does:
-// tail, fins, body with its pattern and shading, pectoral fin, eye.
+// tail, fins, body with its pattern and the light on it, pectoral fin, eye.
+// The picture is always drawn in full detail and shows a healthy fish.
 func writeFish(b *strings.Builder, fish Fish, shape fishShape) {
 	primary := colour(fish.Primary, defaultPrimary)
 	secondary := colour(fish.Secondary, defaultSecondary)
 	accent := colour(fish.Accent, defaultAccent)
+	art := artFor(fish.Body)
+	back := shadowOf(primary)
+
+	// How a fin's membrane is edged, and how its rays are drawn.
+	membrane := ` stroke="` + accent + `" stroke-opacity="0.9" stroke-width="0.8" stroke-linejoin="round"/>`
+	rays := ` fill="none" stroke="` + accent + `" stroke-opacity="0.8" stroke-width="0.6" stroke-linecap="round"/>`
 
 	scale := fishScale
 	if stage, ok := stageScales[fish.Stage]; ok {
@@ -139,52 +196,54 @@ func writeFish(b *strings.Builder, fish Fish, shape fishShape) {
 
 	tail := tailPath(fish.Fin, shape.tailX, shape.tailY, shape.tailScale)
 	innerTail := tailPath(fish.Fin, shape.tailX-float64(3*shape.tailScale), shape.tailY, float64(shape.tailScale*0.58))
-	b.WriteString(`<path d="` + tail + `" fill="` + accent + `"/>`)
-	b.WriteString(`<path d="` + innerTail + `" fill="` + secondary + `" opacity="0.5"/>`)
+	b.WriteString(`<path d="` + tail + `" fill="url(#bf-tail)"` + membrane)
+	b.WriteString(`<path d="` + innerTail + `" fill="url(#bf-core)"/>`)
+	b.WriteString(`<path d="` + tailRays(fish.Fin, tail) + `"` + rays)
 
-	b.WriteString(`<path d="` + shape.dorsal + `" fill="` + accent + `"/>`)
-	b.WriteString(`<path d="` + shape.ventral + `" fill="` + accent + `" opacity="0.9"/>`)
+	b.WriteString(`<path d="` + shape.dorsal + `" fill="url(#bf-up)"` + membrane)
+	b.WriteString(`<path d="` + shape.ventral + `" fill="url(#bf-down)"` + membrane)
+	b.WriteString(`<path d="` + art.finRays + `"` + rays)
 	for _, whisker := range shape.whiskers {
-		b.WriteString(`<path d="` + whisker + `" fill="none" stroke="` + accent + `" stroke-width="2" stroke-linecap="round"/>`)
+		b.WriteString(`<path d="` + whisker + `" fill="none" stroke="` + accent + `" stroke-width="1.8" stroke-linecap="round"/>`)
 	}
 
 	b.WriteString(`<path d="` + shape.body + `" fill="` + primary + `"/>`)
 	b.WriteString(`<g clip-path="url(#bf-body)">`)
 	switch fish.Pattern {
 	case "stripes":
-		for _, x := range stripeXs {
-			b.WriteString(`<path d="M` + num(x) + ` 0L` + num(x-12) + ` 120L` + num(x-23) + ` 120L` + num(x-11) + ` 0Z" fill="` + secondary + `" opacity="0.62"/>`)
-		}
+		b.WriteString(`<path d="` + art.stripes + `" fill="url(#bf-bars)" stroke="url(#bf-bars)" stroke-opacity="0.34" stroke-width="2.4"/>`)
 	case "spots":
-		for _, spot := range spots {
-			b.WriteString(`<circle cx="` + num(spot[0]) + `" cy="` + num(spot[1]) + `" r="` + num(spot[2]) + `" fill="` + secondary + `" opacity="0.78"/>`)
-		}
+		b.WriteString(`<path d="` + art.spots + `" fill="` + secondary + `" fill-opacity="0.9" stroke="` + secondary + `" stroke-opacity="0.32" stroke-width="2.6"/>`)
 	case "patches":
-		b.WriteString(`<g fill="` + secondary + `" opacity="0.82">` +
-			`<ellipse cx="132" cy="44" rx="17" ry="11" transform="rotate(-12 132 44)"/>` +
-			`<ellipse cx="102" cy="70" rx="19" ry="11" transform="rotate(10 102 70)"/>` +
-			`<ellipse cx="152" cy="72" rx="9" ry="6"/>` +
-			`</g>`)
+		b.WriteString(`<path d="` + patchesPath + `" transform="` + art.patches + `" fill="` + secondary + `" fill-opacity="0.92"/>`)
 	case "gradient":
-		b.WriteString(`<rect x="0" y="0" width="200" height="120" fill="url(#bf-fade)"/>`)
+		b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-blend)"/>`)
 	}
-	// Light from above: a darker back and a pale belly.
-	b.WriteString(`<ellipse cx="118" cy="26" rx="78" ry="20" fill="#04202b" opacity="0.2"/>`)
-	b.WriteString(`<ellipse cx="120" cy="96" rx="66" ry="20" fill="#ffffff" opacity="0.2"/>`)
+	b.WriteString(`<path d="` + art.scales + `" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="0.5"/>`)
+	b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-form)"/>`)
+	b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-gloss)"/>`)
 	if fish.Shimmer {
-		b.WriteString(`<g fill="#ffffff"><path d="M100 10L116 10L92 110L76 110Z" opacity="0.2"/><path d="M122 10L128 10L104 110L98 110Z" opacity="0.14"/></g>`)
+		box := art.box
+		b.WriteString(`<rect x="` + num(box.x-30) + `" y="` + num(box.y) + `" width="` + num(box.w+60) + `" height="` + num(box.h) + `" fill="url(#bf-sheen)"/>`)
+		b.WriteString(`<path d="` + art.glints + `" fill="#ffffff" fill-opacity="0.92"/>`)
 	}
+	// The gill cover and the mouth.
+	b.WriteString(`<path d="` + art.face + `" fill="none" stroke="` + back + `" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round"/>`)
 	b.WriteString(`</g>`)
 
-	// The gill line.
-	b.WriteString(`<path d="M` + num(shape.eyeX-11) + ` ` + num(shape.eyeY-5) + `q-6 10 0 20" fill="none" stroke="#04202b" stroke-opacity="0.22" stroke-width="1.6" stroke-linecap="round"/>`)
+	b.WriteString(`<path d="` + shape.pectoral + `" fill="url(#bf-down)"` + membrane)
+	b.WriteString(`<path d="` + art.pectoralRays + `"` + rays)
 
-	b.WriteString(`<path d="` + shape.pectoral + `" fill="` + accent + `" opacity="0.92"/>`)
-
+	// The eye: a dark rim, the white, a thin gold iris round a pupil that
+	// looks ahead, a catchlight and its small echo.
 	x, y, r := shape.eyeX, shape.eyeY, shape.eyeRadius
-	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + num(r) + `" fill="#ffffff"/>`)
-	b.WriteString(`<circle cx="` + num(x+r*0.18) + `" cy="` + num(y) + `" r="` + num(r*0.58) + `" fill="#0a2732"/>`)
-	b.WriteString(`<circle cx="` + num(x+r*0.42) + `" cy="` + num(y-r*0.3) + `" r="` + num(r*0.2) + `" fill="#ffffff"/>`)
+	pupilX := fixed1(x + float64(r*eyePupilShift))
+	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + fixed1(r*eyeRimRadius) + `" fill="` + eyeRimColour + `"/>`)
+	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + fixed1(r*eyeWhiteRadius) + `" fill="` + eyeWhiteColour + `"/>`)
+	b.WriteString(`<circle cx="` + pupilX + `" cy="` + num(y) + `" r="` + fixed1(r*eyeIrisRadius) + `" fill="` + eyeIrisColour + `"/>`)
+	b.WriteString(`<circle cx="` + pupilX + `" cy="` + num(y) + `" r="` + fixed1(r*eyePupilRadius) + `" fill="` + eyePupilColour + `"/>`)
+	b.WriteString(`<circle cx="` + fixed1(x+float64(r*eyeLightShiftX)) + `" cy="` + fixed1(y+float64(r*eyeLightShiftY)) + `" r="` + fixed1(r*eyeLightRadius) + `" fill="#ffffff"/>`)
+	b.WriteString(`<circle cx="` + fixed1(x+float64(r*eyeEchoShiftX)) + `" cy="` + fixed1(y+float64(r*eyeEchoShiftY)) + `" r="` + fixed1(r*eyeEchoRadius) + `" fill="#ffffff" opacity="` + eyeEchoOpacity + `"/>`)
 
 	b.WriteString(`</g>`)
 }

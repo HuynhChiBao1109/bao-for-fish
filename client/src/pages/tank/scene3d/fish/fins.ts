@@ -88,7 +88,14 @@ export function fanOver(outline: Outline, origin: Point, wanted: number): Fan {
   const angles: number[] = [];
   for (let at = 0; at + 1 < marks.length; at += 1) {
     const pieces = Math.max(1, Math.round(((marks[at + 1] - marks[at]) / span) * wanted));
-    for (let piece = 0; piece < pieces; piece += 1) angles.push(marks[at] + ((marks[at + 1] - marks[at]) * piece) / pieces);
+    for (let piece = 0; piece < pieces; piece += 1) {
+      // Where a ray only grazes the outline, the outline runs almost along it: rays must crowd together there to follow the curve.
+      let share = piece / pieces;
+      if (at === 0 && at + 2 === marks.length) share = 0.5 - 0.5 * Math.cos(Math.PI * share);
+      else if (at === 0) share = 1 - Math.cos((Math.PI / 2) * share);
+      else if (at + 2 === marks.length) share = Math.sin((Math.PI / 2) * share);
+      angles.push(marks[at] + (marks[at + 1] - marks[at]) * share);
+    }
   }
   angles.push(high);
 
@@ -188,10 +195,10 @@ export function buildFins(anatomy: Anatomy, kind: FinKind): FinBuild {
   {
     const [jx, jy] = shape.tail;
     const scale = shape.tailScale;
-    const outline = readPath(tailPath(kind, shape.tail, scale), 14);
+    const outline = readPath(tailPath(kind, shape.tail, scale), 24);
     const rootGap = 9 * scale;
     const origin = { x: jx + 5 * scale + rootGap, y: jy };
-    const fan = fanOver(outline, origin, kind === "veil" ? 30 : 26);
+    const fan = fanOver(outline, origin, kind === "veil" ? 42 : 32);
     // The sprite lays a smaller copy of the tail over it in the second colour; find how deep in that copy a point is.
     const innerRoot = { x: jx - 0.1 * scale, y: jy };
     const innerOutline = readPath(tailPath(kind, [jx - 3 * scale, jy], scale * 0.58), 10).points;
@@ -205,7 +212,7 @@ export function buildFins(anatomy: Anatomy, kind: FinKind): FinBuild {
     };
     addFin(writer, fan, origin, {
       frame: MEDIAN,
-      steps: kind === "veil" ? 12 : 9,
+      steps: kind === "veil" ? 13 : 9,
       rays: rayCount(fan),
       opacity: 1,
       bloat: [0, 0, 0],
@@ -219,10 +226,10 @@ export function buildFins(anatomy: Anatomy, kind: FinKind): FinBuild {
 
   // --- Dorsal and ventral fins: rays lean back from a point inside the body, ahead of the fin
   const median = (path: string, top: boolean, fanFrom: Point | undefined) => {
-    const outline = readPath(path, 12);
+    const outline = readPath(path, 20);
     const box = bounds(outline.points);
     const origin = fanFrom ?? { x: box.maxX + (box.maxX - box.minX) * 0.15 + 4, y: 60 };
-    const fan = fanOver(outline, origin, 13);
+    const fan = fanOver(outline, origin, 16);
     const baseX = (box.minX + box.maxX) / 2;
     const swell = anatomy.swell(baseX, top ? 0 : Math.PI);
     addFin(writer, fan, origin, {
@@ -256,14 +263,14 @@ export function buildFins(anatomy: Anatomy, kind: FinKind): FinBuild {
     const fan = fanOver(outline, origin, 8);
     const onSkin = anatomy.onSkin(px, py);
     const swell = anatomy.swell(px, onSkin.theta);
-    const splay = (34 * Math.PI) / 180;
+    const splay = (28 * Math.PI) / 180;
     const cos = Math.cos(splay);
     const sin = Math.sin(splay);
     for (const side of [1, -1]) {
       const frame: Frame = {
         pivot: { x: px, y: py },
         // The hinge sits a little under the skin, so the fin grows out of the body instead of lying on it.
-        at: toLocal(px, py, side * Math.max(0, onSkin.z - 1.2)),
+        at: toLocal(px, py, side * Math.max(0, onSkin.z - 0.8)),
         ux: [(lx * lx * cos + hx * hx) / 200, (lx * ly * cos + hx * hy) / 200, (side * lx * sin) / 200],
         uy: [(-ly * lx * cos - hy * hx) / 200, (-ly * ly * cos - hy * hy) / 200, (-side * ly * sin) / 200],
         normal: [-lx * sin, -ly * sin, side * cos],

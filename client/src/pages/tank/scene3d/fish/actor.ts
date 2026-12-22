@@ -7,7 +7,7 @@
  * a fish's own is small: its materials' uniforms (where it is in its tail
  * beat, how it is bent, what ails it).
  */
-import { CanvasTexture, Color, Group, Mesh, RepeatWrapping, SRGBColorSpace, Vector2, Vector4 } from "three";
+import { CanvasTexture, Color, Group, Mesh, RepeatWrapping, SRGBColorSpace, Vector4 } from "three";
 import type { BufferGeometry, Texture } from "three";
 
 import type { DiseaseCode } from "../../../../api/types";
@@ -81,7 +81,6 @@ export function createFishActor({ look, disease, seed, renderer }: FishActorOpti
 
   // --- This fish's own
   const bodyLength = anatomy.length / 200;
-  const grid = scaleGrid(anatomy);
   const uniforms = {
     uSwim: { value: new Vector4(0, 0, 0, TAIL_SOFTNESS[look.fin] ?? 0.4) },
     uSpine: { value: new Vector4((anatomy.xNose - 100) / 200, 1 / bodyLength, (60 - anatomy.shape.tail[1]) / 200, WAVES) },
@@ -89,8 +88,6 @@ export function createFishActor({ look, disease, seed, renderer }: FishActorOpti
   };
   const skinUniforms = {
     uSkin: { value: new Vector4(0, look.shimmer ? 1 : 0, (anatomy.shape.eye[0] - 13 - anatomy.xTail) / anatomy.length, 0) },
-    // About one white spot to every ten sprite units of skin, each way.
-    uCells: { value: new Vector2(anatomy.length / 10, (grid.rows * anatomy.species.scale) / 10) },
   };
   const finUniforms = { uInner: { value: new Color(look.secondary) }, uAil: { value: new Vector4(0, 0, 0, 0) } };
   const detailUniforms = { uAccent: { value: new Color(look.accent) } };
@@ -136,7 +133,7 @@ export function createFishActor({ look, disease, seed, renderer }: FishActorOpti
     // A harder beat is a wider one: the tail joint swings about 4% of the body's length when idling and 9% when darting.
     uniforms.uSwim.value.x = phase;
     uniforms.uSwim.value.y = bodyLength * (0.03 + 0.024 * drive);
-    uniforms.uSwim.value.z = bend * bodyLength * 0.55;
+    uniforms.uSwim.value.z = bend * bodyLength * 0.42;
     uniforms.uFin.value.x = finPhase;
     uniforms.uFin.value.y = 0.5 + 0.32 * drive;
     uniforms.uFin.value.z = swollen;

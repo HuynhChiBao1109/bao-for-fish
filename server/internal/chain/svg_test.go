@@ -36,7 +36,7 @@ var (
 	}
 	paintPattern     = regexp.MustCompile(`^(#[0-9a-f]{6}|none|url\(#bf-[a-z]+\))$`)
 	referencePattern = regexp.MustCompile(`url\(#([^)]*)\)`)
-	pathDataPattern  = regexp.MustCompile(`^[MLCQZq0-9 .\-]+$`)
+	pathDataPattern  = regexp.MustCompile(`^[MLCQZaq0-9 .\-]+$`)
 	numberPattern    = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
 )
 
@@ -200,25 +200,54 @@ func fishDrawing(t *testing.T, document []byte) string {
 	return text[start+len(groupStart) : end]
 }
 
-// The strongest check that the NFT shows the game's fish: the drawing must be
-// exactly what the client's own <FishSprite> component renders. The golden
-// file holds that component's output (see testdata/golden.cjs).
-func TestSVGMatchesTheClientSprite(t *testing.T) {
+// fishDefs cuts the sprite's own definitions out of a picture: what follows
+// the card's three gradients inside <defs>.
+func fishDefs(t *testing.T, document []byte) string {
+	t.Helper()
+	const start, end = `<clipPath id="bf-body">`, `</defs>`
+	text := string(document)
+	from := strings.Index(text, start)
+	to := strings.Index(text, end)
+	if from < 0 || to < from {
+		t.Fatalf("cannot find the fish's definitions in the picture:\n%s", text)
+	}
+	return text[from:to]
+}
+
+// spriteGolden is testdata/sprite-golden.json: what the client's own
+// <FishSprite> component renders, reduced to the picture (see
+// testdata/golden.cjs), and a hash of the component's source files.
+type spriteGolden struct {
+	Sources map[string]string `json:"sources"`
+	Colours struct {
+		Primary   string `json:"primary"`
+		Secondary string `json:"secondary"`
+		Accent    string `json:"accent"`
+	} `json:"colours"`
+	Sprites map[string]struct {
+		Defs    string `json:"defs"`
+		Drawing string `json:"drawing"`
+	} `json:"sprites"`
+}
+
+func loadSpriteGolden(t *testing.T) spriteGolden {
+	t.Helper()
 	raw, err := os.ReadFile("testdata/sprite-golden.json")
 	if err != nil {
 		t.Fatalf("read the golden sprites: %v", err)
 	}
-	var golden struct {
-		Colours struct {
-			Primary   string `json:"primary"`
-			Secondary string `json:"secondary"`
-			Accent    string `json:"accent"`
-		} `json:"colours"`
-		Sprites map[string]string `json:"sprites"`
-	}
+	var golden spriteGolden
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatalf("decode the golden sprites: %v", err)
 	}
+	return golden
+}
+
+// The strongest check that the NFT shows the game's fish: the drawing, and
+// the gradients and clip path it uses, must be exactly what the client's own
+// <FishSprite> component renders.
+func TestSVGMatchesTheClientSprite(t *testing.T) {
+	golden := loadSpriteGolden(t)
 
 	bodies, patterns, fins := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for key, want := range golden.Sprites {
@@ -232,8 +261,12 @@ func TestSVGMatchesTheClientSprite(t *testing.T) {
 		fish.Primary, fish.Secondary, fish.Accent = golden.Colours.Primary, golden.Colours.Secondary, golden.Colours.Accent
 		bodies[fish.Body], patterns[fish.Pattern], fins[fish.Fin] = true, true, true
 
-		if got := fishDrawing(t, SVG(fish)); got != want {
-			t.Errorf("%s is not drawn like the client draws it\n got %s\nwant %s", key, got, want)
+		document := SVG(fish)
+		if got := fishDrawing(t, document); got != want.Drawing {
+			t.Errorf("%s is not drawn like the client draws it\n got %s\nwant %s", key, got, want.Drawing)
+		}
+		if got := fishDefs(t, document); got != want.Defs {
+			t.Errorf("%s does not have the client's gradients\n got %s\nwant %s", key, got, want.Defs)
 		}
 	}
 
@@ -286,20 +319,26 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 					shape := golden.Shapes[body]
 					tails := golden.Tails[body][fin]
 					whiskers := len(shape.Whiskers)
+					const membrane = ` stroke="#7fbcff" stroke-opacity="0.9" stroke-width="0.8" stroke-linejoin="round"/>`
 					mustContain := map[string]string{
 						"clip of the body":   `<clipPath id="bf-body"><path d="` + shape.Body + `"/></clipPath>`,
 						"body in primary":    `<path d="` + shape.Body + `" fill="#ff7d68"/>`,
-						"tail in accent":     `<path d="` + tails.Tail + `" fill="#7fbcff"/>`,
-						"inner tail":         `<path d="` + tails.Inner + `" fill="#fff4d6" opacity="0.5"/>`,
-						"dorsal fin":         `<path d="` + shape.Dorsal + `" fill="#7fbcff"/>`,
-						"ventral fin":        `<path d="` + shape.Ventral + `" fill="#7fbcff" opacity="0.9"/>`,
-						"pectoral fin":       `<path d="` + shape.Pectoral + `" fill="#7fbcff" opacity="0.92"/>`,
-						"eye":                `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + num(shape.Eye[2]) + `" fill="#ffffff"/>`,
+						"light on the body":  `<path d="` + shape.Body + `" fill="url(#bf-form)"/><path d="` + shape.Body + `" fill="url(#bf-gloss)"/>`,
+						"tail in accent":     `<path d="` + tails.Tail + `" fill="url(#bf-tail)"` + membrane,
+						"inner tail":         `<path d="` + tails.Inner + `" fill="url(#bf-core)"/>`,
+						"dorsal fin":         `<path d="` + shape.Dorsal + `" fill="url(#bf-up)"` + membrane,
+						"ventral fin":        `<path d="` + shape.Ventral + `" fill="url(#bf-down)"` + membrane,
+						"pectoral fin":       `<path d="` + shape.Pectoral + `" fill="url(#bf-down)"` + membrane,
+						"fins fade":          `<linearGradient id="bf-up" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e6dc4" stop-opacity="0.97"/><stop offset="0.4" stop-color="#7fbcff" stop-opacity="0.9"/><stop offset="1" stop-color="#add4ff" stop-opacity="0.68"/></linearGradient>`,
+						"inner tail fades":   `<linearGradient id="bf-core" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.5"/>`,
+						"a deep back":        `<linearGradient id="bf-form" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9352a" stop-opacity="0.82"/>`,
+						"rim of the eye":     `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*1.06) + `" fill="#0a2731"/>`,
+						"white of the eye":   `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*0.97) + `" fill="#f4f8f5"/>`,
 						"adult-size sprite":  `<g transform="translate(300 266) scale(2.7) translate(-100 -60)">`,
 						"pattern is clipped": `<g clip-path="url(#bf-body)">`,
 					}
 					for _, whisker := range shape.Whiskers {
-						mustContain["whisker "+whisker] = `<path d="` + whisker + `" fill="none" stroke="#7fbcff" stroke-width="2" stroke-linecap="round"/>`
+						mustContain["whisker "+whisker] = `<path d="` + whisker + `" fill="none" stroke="#7fbcff" stroke-width="1.8" stroke-linecap="round"/>`
 					}
 					for what, fragment := range mustContain {
 						if !strings.Contains(text, fragment) {
@@ -309,12 +348,15 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 
 					// Element counts pin the pattern logic of FishSprite.tsx.
 					want := map[string]int{
-						"path":           8 + whiskers, // clip, tail, inner tail, dorsal, ventral, body, gill line, pectoral
-						"circle":         6 + 3,        // bubbles, eye
-						"ellipse":        2,            // back and belly shading
-						"rect":           3,            // water, light, caption shade
-						"linearGradient": 2,            // water, caption shade
-						"radialGradient": 1,
+						// clip; tail, inner tail, tail rays; dorsal, ventral, fin rays; body,
+						// scales, form, gloss, face; pectoral fin and its rays
+						"path":           14 + whiskers,
+						"circle":         6 + 6, // bubbles, eye
+						"ellipse":        0,
+						"rect":           3,     // water, light, caption shade
+						"linearGradient": 2 + 5, // water, caption shade; tail, inner tail, two fin fades, form
+						"radialGradient": 1 + 1, // lamp light; gloss
+						"stop":           3 + 2 + 2 + 3*3 + 2 + 5 + 3,
 						"clipPath":       1,
 						"text":           4, // rarity, token id, name, species
 						"title":          1,
@@ -322,31 +364,40 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 					}
 					switch pattern {
 					case "stripes":
-						want["path"] += 4
-						if !strings.Contains(text, `<path d="M150 0L138 120L127 120L139 0Z" fill="#fff4d6" opacity="0.62"/>`) ||
-							!strings.Contains(text, `<path d="M86 0L74 120L63 120L75 0Z" fill="#fff4d6" opacity="0.62"/>`) {
-							t.Errorf("%s: the stripes are not where the client draws them", name)
+						want["path"]++
+						want["linearGradient"]++
+						want["stop"] += 3
+						if !strings.Contains(text, `" fill="url(#bf-bars)" stroke="url(#bf-bars)" stroke-opacity="0.34" stroke-width="2.4"/>`) ||
+							!strings.Contains(text, `<linearGradient id="bf-bars" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.92"/>`) {
+							t.Errorf("%s: the stripes are not painted like the client paints them", name)
 						}
 					case "spots":
-						want["circle"] += 7
-						if !strings.Contains(text, `<circle cx="128" cy="74" r="4.5" fill="#fff4d6" opacity="0.78"/>`) {
-							t.Errorf("%s: the spots are not where the client draws them", name)
+						want["path"]++
+						if !strings.Contains(text, `" fill="#fff4d6" fill-opacity="0.9" stroke="#fff4d6" stroke-opacity="0.32" stroke-width="2.6"/>`) {
+							t.Errorf("%s: the spots are not painted like the client paints them", name)
 						}
 					case "patches":
-						want["ellipse"] += 3
-						if !strings.Contains(text, `<g fill="#fff4d6" opacity="0.82"><ellipse cx="132" cy="44" rx="17" ry="11" transform="rotate(-12 132 44)"/>`) {
-							t.Errorf("%s: the patches are not where the client draws them", name)
+						want["path"]++
+						if !strings.Contains(text, `<path d="`+patchesPath+`" transform="translate(`) || !strings.Contains(text, `" fill="#fff4d6" fill-opacity="0.92"/>`) {
+							t.Errorf("%s: the patches are not painted like the client paints them", name)
 						}
 					case "gradient":
-						want["rect"]++
+						want["path"]++
 						want["linearGradient"]++
-						if !strings.Contains(text, `<rect x="0" y="0" width="200" height="120" fill="url(#bf-fade)"/>`) ||
-							!strings.Contains(text, `<linearGradient id="bf-fade" x1="60" y1="0" x2="150" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.95"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></linearGradient>`) {
+						want["stop"] += 3
+						if !strings.Contains(text, `<path d="`+shape.Body+`" fill="url(#bf-blend)"/>`) ||
+							!strings.Contains(text, `<linearGradient id="bf-blend" x1="0" y1="0.3" x2="0.82" y2="0.6"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.96"/><stop offset="0.45" stop-color="#fff4d6" stop-opacity="0.62"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></linearGradient>`) {
 							t.Errorf("%s: the gradient is not the client's", name)
 						}
 					}
 					if shimmer {
-						want["path"] += 2
+						want["path"]++ // glints
+						want["rect"]++ // sheen
+						want["linearGradient"]++
+						want["stop"] += 8
+						if !strings.Contains(text, `<linearGradient id="bf-sheen" x1="`) || !strings.Contains(text, `fill="url(#bf-sheen)"/>`) {
+							t.Errorf("%s: the shimmer is missing", name)
+						}
 					}
 					for element, count := range want {
 						if got := parsed.count(element); got != count {
@@ -519,8 +570,10 @@ func TestSVGWithHostileFields(t *testing.T) {
 				t.Errorf("colour %q is not replaced by the default colours", bad)
 			}
 		}
-		if !strings.Contains(string(want), `fill="`+defaultPrimary+`"`) || !strings.Contains(string(want), `fill="`+defaultAccent+`"`) {
-			t.Errorf("the default colours are not in the picture")
+		for _, used := range []string{`fill="` + defaultPrimary + `"`, `stop-color="` + defaultSecondary + `"`, `stroke="` + defaultAccent + `"`} {
+			if !strings.Contains(string(want), used) {
+				t.Errorf("the default colours are not in the picture: no %s", used)
+			}
 		}
 	})
 

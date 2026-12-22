@@ -3,20 +3,25 @@
 //   shapes-golden.json  the SHAPES table and every tailPath() of client/src/fish/shapes.ts
 //   sprite-golden.json  what the client's real <FishSprite> renders, reduced to its drawing
 //
-// Both come from running the client's own code, so the Go port in shapes.go and
-// svg.go is checked against the game and not against a second hand-made copy.
-// Run it after changing client/src/fish/shapes.ts or FishSprite.tsx:
+// Both come from running the client's own code, so the Go port in shapes.go,
+// art.go and svg.go is checked against the game and not against a second
+// hand-made copy. Run it after changing client/src/fish/shapes.ts, fishArt.ts
+// or FishSprite.tsx:
 //
 //   cd client && npm install          (once; the script uses its typescript, react and react-dom)
 //   node server/internal/chain/testdata/golden.cjs
 //
-// then make `go test ./internal/chain/...` pass again by updating shapes.go / svg.go.
+// then make `go test ./internal/chain/...` pass again by updating shapes.go /
+// art.go / svg.go. sprite-golden.json also records a hash of the two source
+// files of the sprite, so the Go tests notice a sprite that changed without
+// this script having been run.
 //
 // `--all` writes all 320 looks to sprite-golden.json instead of the reduced set
 // (every body with every fin, and every body with every pattern). Use it for a
 // one-off full comparison; commit the reduced file.
 "use strict";
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createRequire } = require("node:module");
@@ -44,8 +49,10 @@ function load(file, requireModule) {
 }
 
 const shapes = load("shapes.ts", requireClient);
+const art = load("fishArt.ts", (id) => (id === "./shapes" ? shapes : requireClient(id)));
 const sprite = load("FishSprite.tsx", (id) => {
   if (id === "./shapes") return shapes;
+  if (id === "./fishArt") return art;
   if (id.endsWith(".module.css")) return { __esModule: true, default: {} };
   return requireClient(id);
 });
@@ -86,19 +93,26 @@ write("shapes-golden.json", shapesGolden);
 const React = requireClient("react");
 const { renderToStaticMarkup } = requireClient("react-dom/server");
 
-// Reduces the component's markup to the drawing itself, in the form svg.go
-// writes it: no <svg> wrapper and <defs>, no CSS hooks (style, class), no
-// attribute-less <g> wrappers (they only exist for the CSS animations),
-// self-closing elements, the image's own ids, numbers with at most 3 decimals.
-function drawing(markup) {
+// Reduces the component's markup to the picture itself, in the form svg.go
+// writes it: no <svg> wrapper, no CSS hooks (style, class), no attribute-less
+// <g> wrappers (they only exist for the CSS animations), self-closing
+// elements, the image's own ids, numbers with at most 3 decimals. The
+// gradients and the clip path in <defs> are returned apart from the drawing,
+// because svg.go writes them into the card's own <defs>.
+function reduce(markup) {
   let inner = markup.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-  inner = inner.replace(/<defs>.*?<\/defs>/, "");
   inner = inner.replace(/ (?:style|class)="[^"]*"/g, "");
   inner = inner.replace(/<(\w+)([^>]*)><\/\1>/g, "<$1$2/>");
 
+  // Every id of one sprite starts with the same useId() value.
+  const id = /<clipPath id="([^"]*)-body">/.exec(inner)[1];
+  inner = inner.split(`${id}-`).join("bf-");
+  inner = inner.replace(/="(-?\d+\.\d{4,})"/g, (_, number) => `="${Number(Number(number).toFixed(3))}"`);
+
+  const [, defs, rest] = /^<defs>(.*?)<\/defs>(.*)$/.exec(inner);
   const kept = [];
   const open = [];
-  for (const part of inner.split(/(<g(?: [^>]*)?>|<\/g>)/)) {
+  for (const part of rest.split(/(<g(?: [^>]*)?>|<\/g>)/)) {
     if (part === "<g>") {
       open.push(false);
     } else if (part.startsWith("<g ")) {
@@ -110,11 +124,13 @@ function drawing(markup) {
       kept.push(part);
     }
   }
-  inner = kept.join("");
+  return { defs, drawing: kept.join("") };
+}
 
-  inner = inner.replace(/url\(#[^)]*-(body|fade)\)/g, "url(#bf-$1)");
-  inner = inner.replace(/="(-?\d+\.\d{4,})"/g, (_, number) => `="${Number(Number(number).toFixed(3))}"`);
-  return inner;
+// The sprite's source files as they were when the goldens were made (line endings aside).
+function sourceHash(file) {
+  const source = fs.readFileSync(path.join(fishDir, file), "utf8").replace(/\r\n/g, "\n");
+  return crypto.createHash("sha256").update(source).digest("hex");
 }
 
 const colours = { primary: "#ff7d68", secondary: "#fff4d6", accent: "#7fbcff" };
@@ -132,13 +148,14 @@ if (process.argv.includes("--all")) {
 }
 
 const spriteGolden = {
-  source: "client/src/fish/FishSprite.tsx rendered by react-dom/server, reduced by drawing() in golden.cjs",
+  source: "client/src/fish/FishSprite.tsx rendered by react-dom/server, reduced by reduce() in golden.cjs",
+  sources: { "FishSprite.tsx": sourceHash("FishSprite.tsx"), "fishArt.ts": sourceHash("fishArt.ts") },
   colours,
   sprites: {},
 };
 for (const { body, pattern, fin, shimmer } of looks) {
   const look = { body, pattern, fin, shimmer, ...colours };
-  spriteGolden.sprites[`${body}/${pattern}/${fin}/${shimmer ? "shimmer" : "matte"}`] = drawing(
+  spriteGolden.sprites[`${body}/${pattern}/${fin}/${shimmer ? "shimmer" : "matte"}`] = reduce(
     renderToStaticMarkup(React.createElement(FishSprite, { look })),
   );
 }

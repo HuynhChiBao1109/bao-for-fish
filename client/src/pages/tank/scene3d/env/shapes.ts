@@ -3,7 +3,8 @@
  * petals) and round tubes (stems, coral branches, pipes). Both write into a
  * `Builder`, so a whole bed of plants ends up as one mesh.
  */
-import { Color, Vector3 } from "three";
+import { Color, SphereGeometry, Vector3 } from "three";
+import type { BufferGeometry } from "three";
 
 import type { Builder } from "./build";
 
@@ -144,4 +145,26 @@ export function curve(a: Vector3, b: Vector3, c: Vector3, d: Vector3, steps: num
     );
   }
   return points;
+}
+
+/** A water-worn stone: a sphere pushed out of round by a few broad waves. */
+export function stoneGeometry(random: () => number, segments: number): BufferGeometry {
+  const geometry = new SphereGeometry(1, segments, Math.max(4, Math.round(segments * 0.66)));
+  const positions = geometry.getAttribute("position");
+  const waves = Array.from({ length: 4 }, () => ({ x: random() * 3 - 1.5, y: random() * 3 - 1.5, z: random() * 3 - 1.5, phase: random() * 6.3, size: 0.07 + random() * 0.09 }));
+  const point = new Vector3();
+  for (let at = 0; at < positions.count; at += 1) {
+    point.fromBufferAttribute(positions, at);
+    let push = 1;
+    for (const wave of waves) push += Math.sin(point.x * wave.x * 2 + point.y * wave.y * 2 + point.z * wave.z * 2 + wave.phase) * wave.size;
+    // The sphere's seam and poles repeat points: the push depends on the point alone, so they stay together.
+    positions.setXYZ(at, point.x * push, point.y * push, point.z * push);
+  }
+  // Normals from the pushed shape, taken along the direction from the middle: smooth across the seam, and close enough for a pebble.
+  const normals = geometry.getAttribute("normal");
+  for (let at = 0; at < positions.count; at += 1) {
+    point.fromBufferAttribute(positions, at).normalize();
+    normals.setXYZ(at, point.x, point.y, point.z);
+  }
+  return geometry;
 }

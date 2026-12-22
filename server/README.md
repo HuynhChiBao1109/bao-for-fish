@@ -404,7 +404,7 @@ go test ./...
 - `internal/sim`: the simulation on its own (decay, the nitrogen cycle, heating, growth, disease, determinism, score and status).
 - `internal/game`: genes, looks, odds tables, names, catalog consistency.
 - `internal/auth`, `config`: tokens, the sign-in message, signatures, settings.
-- `internal/chain`: voucher signatures against the contract's own test vector, the JSON-RPC client and the contract reader against a fake node, metadata, and the picture against the client's shapes.
+- `internal/chain`: voucher signatures against the contract's own test vector, the JSON-RPC client and the contract reader against a fake node, metadata, and the picture against the client's shapes and its own sprite. `testdata/golden.cjs` (run with `node` from the repository root) writes what the client's `FishSprite` draws into `testdata/sprite-golden.json`; the picture must match it element for element, and the tests fail when `client/src/fish/FishSprite.tsx` or `fishArt.ts` has changed since the script last ran.
 - `internal/service`: the wording helpers (whole-unit times, articles); minting, the ownership check and token metadata with a real voucher signer and a fake contract (`internal/chain/chaintest`). Those tests also fail when the chain is read while a database transaction is open.
 - `internal/routes`: the whole API over HTTP on in-memory SQLite with a fake clock: sign-in, care, tank, shop, hatchery, market, progress, the blockchain routes, and the upgrade of a first-version database.
 

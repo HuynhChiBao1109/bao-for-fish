@@ -32,6 +32,8 @@ const SWIM_PARS = /* glsl */ `
   uniform vec4 uSpine;
   uniform vec4 uFin;
   attribute vec3 aBloat;
+  // Where the vertex is on the resting fish: what is painted in the shader stays put on the skin as the fish swims.
+  varying vec3 vRest;
   #ifdef FISH_FLEX
     attribute vec3 aRay;
     attribute vec3 aFlexDir;
@@ -48,19 +50,21 @@ const SWIM_PARS = /* glsl */ `
     float size = 0.06 - 0.22 * body + 1.16 * body * body + 2.1 * tail - 0.55 * tail * tail;
     float sizeRate = u < 1.0 ? -0.22 + 2.32 * u : (u < 2.6 ? 2.1 - 1.1 * tail : 0.0);
     // A soft tail lags behind the body, and its upper and lower lobes lag behind its middle.
-    float lobe = p.y - uSpine.z;
+    // (The lobe's height is rounded off near the middle, so no crease runs down the tail.)
+    float height = p.y - uSpine.z;
+    float lobe = sqrt(height * height + 0.0004) - 0.02;
     float reach = clamp(tail / 0.3, 0.0, 1.0);
     float into = reach * reach * (3.0 - 2.0 * reach);
     float intoRate = 6.0 * reach * (1.0 - reach) / 0.3;
-    float phase = uSwim.x - uSpine.w * u - uSwim.w * (3.4 * tail + 7.5 * abs(lobe) * into);
-    float phaseRate = -uSpine.w - uSwim.w * ((u > 1.0 && u < 2.6 ? 3.4 : 0.0) + 7.5 * abs(lobe) * intoRate);
+    float phase = uSwim.x - uSpine.w * u - uSwim.w * (3.4 * tail + 7.5 * lobe * into);
+    float phaseRate = -uSpine.w - uSwim.w * ((u > 1.0 && u < 2.6 ? 3.4 : 0.0) + 7.5 * lobe * intoRate);
     float wave = uSwim.y * size * sin(phase);
     float waveRate = uSwim.y * (sizeRate * sin(phase) + size * cos(phase) * phaseRate);
-    float waveUp = uSwim.y * size * cos(phase) * (-uSwim.w * 7.5 * into * sign(lobe));
-    // Turning bends the whole animal into a C, both ends toward the inside of the turn.
-    float arm = min(u, 1.7) - 0.32;
-    float bend = -uSwim.z * arm * arm;
-    float bendRate = u < 1.7 ? -2.0 * uSwim.z * arm : 0.0;
+    float waveUp = uSwim.y * size * cos(phase) * (-uSwim.w * 7.5 * into * height / (lobe + 0.02));
+    // Turning bends the whole animal into a C, both ends toward the inside of the turn. The tail fin carries the stem's line on.
+    float arm = body - 0.32;
+    float bend = -uSwim.z * (arm * arm + 1.36 * tail);
+    float bendRate = -uSwim.z * (u < 1.0 ? 2.0 * arm : (u < 2.6 ? 1.36 : 0.0));
     return vec3(wave + bend, -(waveRate + bendRate) * uSpine.y, waveUp);
   }
 `;
@@ -69,6 +73,7 @@ const SWIM_PARS = /* glsl */ `
 const SWIM_VERTEX = /* glsl */ `
   vec3 fishPosition = position + aBloat * uFin.z;
   vec3 objectNormal = vec3(normal);
+  vRest = position;
   #ifdef FISH_FLEX
     // A fin's own flutter: it hinges at the root and the swing runs out along the rays.
     float fishBeat = uFin.x + aFlex.z - aFlex.w * aFlex.x;
@@ -85,16 +90,24 @@ const SWIM_VERTEX = /* glsl */ `
   fishPosition = vec3(fishPosition.x - fishPosition.z * fishSin, fishPosition.y, fishBent.x + fishPosition.z * fishCos);
 `;
 
-/** White spots (ich): a scattering of small dots, some cells of the grid left empty. */
+/**
+ * White spots (ich). Small balls are scattered through the space the fish
+ * takes up, one to a cell of a grid with some cells left empty; wherever the
+ * skin or a fin cuts through one there is a round white speck. Working in the
+ * fish's own space keeps the specks round, which a pattern in texture space
+ * would not be near the nose and tail.
+ */
 const ICH_PARS = /* glsl */ `
-  float fishIch(vec2 grid) {
-    vec2 cell = floor(grid);
-    vec2 within = fract(grid);
-    vec2 chance = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
-    float kept = step(0.36, fract(chance.x * 17.0 + chance.y * 5.0));
-    float radius = mix(0.15, 0.27, fract(chance.y * 29.0));
-    float away = length(within - (0.3 + 0.4 * chance));
-    return kept * (1.0 - smoothstep(radius * 0.7, radius, away));
+  varying vec3 vRest;
+  float fishIch(vec3 at) {
+    // The grid is turned out of line with the fish, or the flat fins would cut it in tidy rows.
+    vec3 grid = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60) * at * 31.0;
+    vec3 cell = floor(grid);
+    vec3 chance = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+    float kept = step(0.2, fract(chance.x * 17.0 + chance.y * 5.0));
+    float radius = mix(0.19, 0.32, chance.z);
+    float away = length(fract(grid) - (0.33 + 0.34 * chance));
+    return kept * (1.0 - smoothstep(radius * 0.75, radius, away));
   }
 `;
 
@@ -111,8 +124,6 @@ function swim(shader: Shader, uniforms: Record<string, IUniform>, vertexPars = "
 export type SkinUniforms = {
   /** x white spots (0–1), y pearl (0–1), z where the scaleless head begins along u. */
   uSkin: IUniform<Vector4>;
-  /** The white spots' grid over the skin texture. */
-  uCells: IUniform<Vector2>;
 };
 
 export type SkinOptions = { map: Texture; scales: Texture; shimmer: boolean; sheen: Color };
@@ -121,34 +132,47 @@ export function createSkinMaterial(options: SkinOptions, uniforms: SwimUniforms 
   const material = new MeshPhysicalMaterial({
     map: options.map,
     normalMap: options.scales,
-    normalScale: new Vector2(0.55, 0.55),
-    roughness: options.shimmer ? 0.3 : 0.44,
-    metalness: options.shimmer ? 0.22 : 0.06,
+    normalScale: new Vector2(0.85, 0.85),
+    roughness: options.shimmer ? 0.28 : 0.38,
+    // Hardly metal at all: a metal would mirror the teal water in the fish's own colour and turn warm fish green.
+    metalness: options.shimmer ? 0.1 : 0.04,
     // A thin wet coat over the scales.
-    clearcoat: options.shimmer ? 0.7 : 0.45,
-    clearcoatRoughness: options.shimmer ? 0.14 : 0.24,
+    clearcoat: 1,
+    clearcoatRoughness: options.shimmer ? 0.24 : 0.3,
   });
   if (options.shimmer) {
     material.iridescence = 1;
     material.iridescenceIOR = 1.38;
-    material.iridescenceThicknessRange = [240, 520];
-    material.sheen = 0.7;
-    material.sheenRoughness = 0.38;
+    material.iridescenceThicknessMinimum = 240;
+    material.iridescenceThicknessMaximum = 520;
+    material.sheen = 0.4;
+    material.sheenRoughness = 0.4;
     material.sheenColor = options.sheen;
   }
   material.onBeforeCompile = (shader) => {
     swim(shader, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform vec4 uSkin;\nuniform vec2 uCells;\n${ICH_PARS}`)
+      .replace("#include <common>", `#include <common>\nuniform vec4 uSkin;\n${ICH_PARS}`)
       .replace(
         "#include <map_fragment>",
         /* glsl */ `
         #include <map_fragment>
-        float fishSpeck = uSkin.x > 0.0 ? fishIch(vMapUv * uCells) * uSkin.x : 0.0;
+        float fishSpeck = uSkin.x > 0.0 ? fishIch(vRest) * uSkin.x : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 0.94), fishSpeck);
         `,
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, fishSpeck);")
+      .replace(
+        "#include <lights_physical_fragment>",
+        /* glsl */ `
+        #include <lights_physical_fragment>
+        // Wet skin under water shines where the lamp strikes it but has none of the mirror glare a wet thing has in air:
+        // without this every fish wears a pale outline of reflected water.
+        material.specularF90 *= 0.4;
+        material.clearcoatF0 = vec3(0.07 + 0.05 * uSkin.y) * (1.0 - fishSpeck);
+        material.clearcoatF90 = 0.2;
+        `,
+      )
       .replace(
         "#include <normal_fragment_maps>",
         /* glsl */ `
@@ -160,7 +184,7 @@ export function createSkinMaterial(options: SkinOptions, uniforms: SwimUniforms 
           float fishFacing = saturate(dot(normal, normalize(vViewPosition)));
           vec3 fishPearl = 0.5 + 0.5 * cos(6.2832 * (fishFacing * 1.3 + vMapUv.x * 1.2 + vMapUv.y * 0.4 + vec3(0.0, 0.33, 0.67)));
           float fishTurned = pow(1.0 - fishFacing, 1.5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.72 + 0.56 * fishPearl) + 0.09 * fishPearl, uSkin.y * (0.2 + 0.5 * fishTurned));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.86 + 0.28 * fishPearl) + 0.06 * fishPearl, uSkin.y * (0.3 + 0.6 * fishTurned));
         }
         `,
       );
@@ -190,24 +214,26 @@ const FIN_FRAGMENT = /* glsl */ `
     // Rays: one bony line per ray, each splitting in two on its way out.
     float fishOff = abs(fract(fishRay) - 0.5);
     float fishFork = smoothstep(0.4, 0.72, max(fishAlong * 0.8, fishRoot));
-    float fishLine = 1.0 - smoothstep(0.045, 0.13 + fishFine, abs(fishOff - 0.2 * fishFork));
-    fishLine *= 1.0 - smoothstep(0.22, 0.6, fishFine);
+    float fishLine = 1.0 - smoothstep(0.03, 0.11 + fishFine, abs(fishOff - 0.2 * fishFork));
+    // Rays finer than a few pixels would shimmer as a hatch, so they melt into the membrane with distance.
+    fishLine *= 1.0 - smoothstep(0.15, 0.42, fishFine);
 
     vec3 fishTint = diffuseColor.rgb;
-    fishTint = mix(fishTint, uInner, 0.5 * (1.0 - smoothstep(0.84, 1.05, vPart.y)));
-    fishTint *= mix(0.78, 1.0, smoothstep(0.0, 0.5, fishRoot));
-    fishTint = mix(fishTint, vec3(1.0), 0.16 * smoothstep(0.5, 1.0, fishThin));
-    fishTint *= 1.0 - 0.2 * fishLine;
-    float fishAlpha = mix(0.97, 0.5, fishThin) + 0.2 * fishLine;
+    // The tail's inner zone, in the second colour: its edge follows the tail's own shape, and frays a little along the rays.
+    fishTint = mix(fishTint, uInner, 0.5 * (1.0 - smoothstep(0.9, 1.0, vPart.y + 0.07 * (fishOff - 0.25))));
+    // Deep colour at the root, lighter and clearer toward the edge.
+    fishTint *= mix(0.66, 1.12, smoothstep(0.0, 0.8, fishThin));
+    fishTint *= 1.0 - 0.16 * fishLine;
+    float fishAlpha = mix(0.98, 0.5, fishThin) + 0.16 * fishLine;
     // A hair of light along the free edge.
-    float fishRim = smoothstep(0.92, 0.99, fishAlong);
-    fishTint = mix(fishTint, vec3(1.0), 0.2 * fishRim);
-    fishAlpha += 0.14 * fishRim;
+    float fishRim = smoothstep(0.93, 0.99, fishAlong);
+    fishTint = mix(fishTint, vec3(1.0), 0.12 * fishRim);
+    fishAlpha += 0.1 * fishRim;
 
     if (uAil.y > 0.0) {
       // Fin rot: the membrane is eaten back from the edge, further between the rays than along them, and its new edge is dark.
-      float fishLuck = fract(sin(floor(fishRay) * 91.7 + vPart.x * 3.1) * 43758.5453);
-      float fishKept = mix(0.4, 0.78, fishLuck) + 0.17 * (1.0 - smoothstep(0.0, 0.42, fishOff));
+      float fishLuck = 0.5 + 0.3 * sin(fishRay * 0.9 + vPart.x) + 0.2 * sin(fishRay * 2.3 + 1.7);
+      float fishKept = mix(0.46, 0.74, fishLuck) + 0.07 * (1.0 - smoothstep(0.0, 0.42, fishOff));
       float fishSoft = fwidth(fishAlong) + 0.015;
       float fishGone = smoothstep(fishKept - fishSoft, fishKept + fishSoft, fishAlong);
       float fishBurnt = smoothstep(fishKept - 0.3, fishKept, fishAlong);
@@ -215,7 +241,7 @@ const FIN_FRAGMENT = /* glsl */ `
       fishAlpha *= mix(1.0, 0.7, uAil.y) * (1.0 - fishGone * uAil.y);
     }
     if (uAil.x > 0.0) {
-      float fishSpeck = fishIch(vec2(fishRay * 0.42, fishRoot * 4.5 + vPart.x)) * uAil.x;
+      float fishSpeck = fishIch(vRest + 0.013) * uAil.x;
       fishTint = mix(fishTint, vec3(0.95, 0.97, 0.94), fishSpeck);
       fishAlpha = mix(fishAlpha, 1.0, fishSpeck * step(0.01, fishAlpha));
     }
@@ -227,8 +253,10 @@ const FIN_FRAGMENT = /* glsl */ `
 const FIN_GLOW = /* glsl */ `
   #if NUM_DIR_LIGHTS > 0
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
-      float fishThrough = saturate(dot(-geometryNormal, directionalLights[i].direction));
-      reflectedLight.directDiffuse += fishThrough * directionalLights[i].color * BRDF_Lambert(material.diffuseContribution) * 0.8;
+      // From behind it shines through; along the membrane it scatters inside it. Either way the fin lights up.
+      float fishFacing = dot(geometryNormal, directionalLights[i].direction);
+      float fishThrough = 0.8 * saturate(-fishFacing) + 0.5 * (1.0 - abs(fishFacing));
+      reflectedLight.directDiffuse += fishThrough * directionalLights[i].color * BRDF_Lambert(material.diffuseContribution);
     }
   #endif
   #if NUM_HEMI_LIGHTS > 0
@@ -277,7 +305,9 @@ export function createDetailMaterial(eye: Texture, uniforms: SwimUniforms & Deta
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 uAccent;\nvarying float vTone;")
       .replace("#include <map_fragment>", "diffuseColor.rgb = mix(uAccent, texture2D(map, vMapUv).rgb, vTone);")
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.5, roughnessFactor, vTone);");
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.5, roughnessFactor, vTone);")
+      // As on the skin: no glare round the rim of the eye, only the glint where the lamp strikes it.
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.3;");
   };
   material.customProgramCacheKey = () => "fish-detail";
   return material;

@@ -1,6 +1,8 @@
 package chain
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -230,29 +232,21 @@ func TestShapesMatchTheClientSource(t *testing.T) {
 		}
 	}
 
-	const spritePath = "../../../client/src/fish/FishSprite.tsx"
-	raw, err = os.ReadFile(spritePath)
-	if err != nil {
-		t.Fatalf("read %s: %v", spritePath, err)
-	}
-	sprite := string(raw)
-	stripes := make([]string, len(stripeXs))
-	for i, x := range stripeXs {
-		stripes[i] = num(x)
-	}
-	if want := "[" + strings.Join(stripes, ", ") + "].map("; !strings.Contains(sprite, want) {
-		t.Errorf("%s no longer draws stripes at %s", spritePath, want)
-	}
-	for _, spot := range spots {
-		if want := fmt.Sprintf("[%s, %s, %s],", num(spot[0]), num(spot[1]), num(spot[2])); !strings.Contains(sprite, want) {
-			t.Errorf("%s has no spot %s", spritePath, want)
+	// The sprite itself is compared through the golden file, which records
+	// what its source files were when it was made. If they have changed since,
+	// the golden file no longer speaks for the client.
+	for file, want := range loadSpriteGolden(t).Sources {
+		path := "../../../client/src/fish/" + file
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		sum := sha256.Sum256([]byte(strings.ReplaceAll(string(raw), "\r\n", "\n")))
+		if got := hex.EncodeToString(sum[:]); got != want {
+			t.Errorf("%s has changed since testdata/sprite-golden.json was made: run `node server/internal/chain/testdata/golden.cjs`, then bring art.go and svg.go in line if the picture changed", path)
 		}
 	}
-	start, end := strings.Index(sprite, "const SPOTS"), strings.Index(sprite, "const ICH_DOTS")
-	if start < 0 || end < start {
-		t.Fatalf("%s no longer declares SPOTS before ICH_DOTS; update this test", spritePath)
-	}
-	if count := strings.Count(sprite[start:end], "],"); count != len(spots) {
-		t.Errorf("%s has %d spots, the port has %d", spritePath, count, len(spots))
+	if len(loadSpriteGolden(t).Sources) != 2 {
+		t.Errorf("the golden sprites should record FishSprite.tsx and fishArt.ts, got %v", loadSpriteGolden(t).Sources)
 	}
 }

@@ -216,9 +216,9 @@ export function paintSkin(look: SkinLook, anatomy: Anatomy): HTMLCanvasElement {
   const headStarts = (ex - 13 - xTail) / length;
   // The mouth: a short slit from the tip of the snout, turning down a little.
   const mouth: Array<[number, number]> = [
-    [xNose - 0.2, noseY + 0.9],
-    [xNose - 3.4, noseY + 2.3],
-    [xNose - 6.6, noseY + 3.0],
+    [xNose - 0.2, noseY + 1.3],
+    [xNose - 3.2, noseY + 1.9],
+    [xNose - 5.8, noseY + 1.5],
   ];
 
   const freckles = FRECKLES.map(([along, down, radius]) => {
@@ -273,18 +273,24 @@ export function paintSkin(look: SkinLook, anatomy: Anatomy): HTMLCanvasElement {
       blend(colour, accent, 0.2 * (1 - smooth(0, 0.15, u)));
 
       // --- Countershading: a darker back, a pale belly
-      blend(colour, SHADE, 0.34 * Math.pow(1 - smooth(0, 0.44, v), 1.3));
-      blend(colour, WHITE, 0.3 * smooth(0.58, 1, v));
+      const back = Math.pow(1 - smooth(0, 0.46, v), 1.3);
+      colour[0] *= 1 - 0.3 * back;
+      colour[1] *= 1 - 0.25 * back;
+      colour[2] *= 1 - 0.17 * back;
+      blend(colour, SHADE, 0.18 * back);
+      // The fins' colour runs a little way onto the back.
+      blend(colour, accent, 0.12 * back);
+      blend(colour, WHITE, 0.22 * smooth(0.6, 1, v));
 
       // --- Scales, fading out on the smooth head
       const scales = 1 - smooth(headStarts - 0.07, headStarts + 0.02, u);
       const scale = scaleAt(u * grid.columns, v * grid.rows);
-      let tone = 1 + scales * (0.075 * scale.light - 0.15 * scale.dark);
+      let tone = 1 + scales * (0.06 * scale.light - 0.085 * scale.dark);
       tone += 0.035 * (noise(sx * 0.45, sy * 0.45 + 11) - 0.5);
 
       // --- Gill cover and mouth
-      if (Math.abs(sx - (ex - 13)) < 8) tone -= 0.3 * (1 - smooth(0.45, 1.7, distanceToLine(sx, sy, gill)));
-      if (sx > xNose - 9) tone -= 0.45 * (1 - smooth(0.3, 0.95, distanceToLine(sx, sy, mouth)));
+      if (Math.abs(sx - (ex - 13)) < 8) tone -= 0.2 * (1 - smooth(0.4, 1.8, distanceToLine(sx, sy, gill)));
+      if (sx > xNose - 9) tone -= 0.42 * (1 - smooth(0.25, 0.85, distanceToLine(sx, sy, mouth)));
 
       const at = (row * SKIN_WIDTH + column) * 4;
       image.data[at] = colour[0] * tone;
@@ -330,10 +336,11 @@ export function paintEye(): HTMLCanvasElement {
   circle(centre, centre, eye * 0.97, white);
 
   const pupilX = centre + eye * 0.18;
-  const iris = context.createRadialGradient(pupilX, centre, eye * 0.56, pupilX, centre, eye * 0.72);
-  iris.addColorStop(0, "#e9c877");
-  iris.addColorStop(1, "#fbf1cf");
-  circle(pupilX, centre, eye * 0.72, iris);
+  const iris = context.createRadialGradient(pupilX, centre, eye * 0.56, pupilX, centre, eye * 0.77);
+  iris.addColorStop(0, "#f0b040");
+  iris.addColorStop(0.7, "#f7d27a");
+  iris.addColorStop(1, "#fdf3d6");
+  circle(pupilX, centre, eye * 0.77, iris);
   const pupil = context.createRadialGradient(pupilX - eye * 0.1, centre + eye * 0.12, 0, pupilX, centre, eye * 0.6);
   pupil.addColorStop(0, "#123a48");
   pupil.addColorStop(0.7, "#081f29");

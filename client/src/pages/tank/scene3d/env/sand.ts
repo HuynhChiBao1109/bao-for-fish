@@ -3,13 +3,14 @@
  * fine grain, soft ripples and a few stones. It also runs on past the panes,
  * mirrored, which is the floor's reflection in the glass.
  */
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RGBAFormat, SphereGeometry, SRGBColorSpace, UnsignedByteType, Vector2, Vector3 } from "three";
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3 } from "three";
 import type { Texture, WebGLRenderer } from "three";
 
 import { floorHeight } from "../contract";
 import type { TankDims } from "../contract";
 import { Builder } from "./build";
-import { clamp, MIRROR_REACH, mix, repeating, seeded, tankMaterial, tileNoise } from "./shared";
+import { stoneGeometry } from "./shapes";
+import { clamp, MAX_SHADE, MIRROR_REACH, mix, repeating, seeded, tankMaterial, tileNoise } from "./shared";
 import type { Shared } from "./shared";
 
 /** World units one repeat of the sand's textures covers. */
@@ -33,7 +34,7 @@ function grainTexture(): Texture {
   const fine = tileNoise(size, 48, 2, random);
   const data = new Uint8Array(size * size * 4);
   for (let index = 0; index < size * size; index += 1) {
-    let value = 0.6 + (clumps[index] - 0.5) * 0.17 + (fine[index] - 0.5) * 0.13 + (random() - 0.5) * 0.11;
+    let value = 0.6 + (clumps[index] - 0.5) * 0.1 + (fine[index] - 0.5) * 0.14 + (random() - 0.5) * 0.12;
     const pick = random();
     if (pick < 0.014) value *= 0.62;
     else if (pick > 0.988) value *= 1.2;
@@ -137,28 +138,6 @@ function sandGeometry(dims: TankDims): BufferGeometry {
   return geometry;
 }
 
-/** A water-worn stone: a sphere pushed out of round by a few broad waves. */
-function stoneGeometry(random: () => number, segments: number): BufferGeometry {
-  const geometry = new SphereGeometry(1, segments, Math.max(4, Math.round(segments * 0.66)));
-  const positions = geometry.getAttribute("position");
-  const waves = Array.from({ length: 4 }, () => ({ x: random() * 3 - 1.5, y: random() * 3 - 1.5, z: random() * 3 - 1.5, phase: random() * 6.3, size: 0.07 + random() * 0.09 }));
-  const point = new Vector3();
-  for (let at = 0; at < positions.count; at += 1) {
-    point.fromBufferAttribute(positions, at);
-    let push = 1;
-    for (const wave of waves) push += Math.sin(point.x * wave.x * 2 + point.y * wave.y * 2 + point.z * wave.z * 2 + wave.phase) * wave.size;
-    // The sphere's seam and poles repeat points: the push depends on the point alone, so they stay together.
-    positions.setXYZ(at, point.x * push, point.y * push, point.z * push);
-  }
-  // Normals from the pushed shape, taken along the direction from the middle: smooth across the seam, and close enough for a pebble.
-  const normals = geometry.getAttribute("normal");
-  for (let at = 0; at < positions.count; at += 1) {
-    point.fromBufferAttribute(positions, at).normalize();
-    normals.setXYZ(at, point.x, point.y, point.z);
-  }
-  return geometry;
-}
-
 function layStones(dims: TankDims): Stone[] {
   const { halfWidth, depth } = dims;
   const random = seeded(58);
@@ -180,10 +159,11 @@ function layStones(dims: TankDims): Stone[] {
       stones.push({ x: clamp(x + Math.cos(angle) * reach * 1.3, -halfWidth + 0.25, halfWidth - 0.25), z: clamp(z + Math.sin(angle) * reach, -depth + 0.25, -0.3), size: size * (0.22 + random() * 0.22), flat: 0.5 + random() * 0.25, tone: random() });
     }
   }
-  // Loose pebbles, more of them toward the front pane where they can be seen.
-  for (let pebble = 0; pebble < 16; pebble += 1) {
+  // Loose pebbles: most lie toward the sides, a few right behind the front pane.
+  for (let pebble = 0; pebble < 12; pebble += 1) {
     const front = random();
-    stones.push({ x: (random() * 2 - 1) * (halfWidth - 0.4), z: -0.35 - front * front * (depth - 1), size: 0.05 + random() * 0.085, flat: 0.45 + random() * 0.3, tone: random() });
+    const aside = (random() < 0.5 ? -1 : 1) * (1 - Math.pow(random(), 1.7) * 0.75);
+    stones.push({ x: aside * (halfWidth - 0.4), z: -0.35 - front * front * (depth - 1), size: 0.05 + random() * 0.085, flat: 0.45 + random() * 0.3, tone: random() });
   }
   return stones;
 }
@@ -196,11 +176,24 @@ export function createSand(shared: Shared, renderer: WebGLRenderer, firstDims: T
 
   const sandMaterial = tankMaterial(new MeshStandardMaterial({ map: grain, normalMap: ripples, normalScale: new Vector2(0.55, 0.55), roughness: 0.96, metalness: 0 }), shared, {
     caustics: 2.6,
+    pars: /* glsl */ `
+      uniform vec4 uShade[${MAX_SHADE}];
+      uniform int uShadeCount;
+    `,
     tint: /* glsl */ `{
       vec3 sandPoint = unmirror(vEnvWorld);
       // Light is lost toward the glass: the bed darkens into its corners and brightens under the lamp.
       float sandEdge = min(uHalfWidth - abs(sandPoint.x), min(sandPoint.z + uDepth, 0.5 - sandPoint.z * 1.5));
-      diffuseColor.rgb *= mix(0.56, 1.0, smoothstep(0.0, 2.1, sandEdge)) * (0.86 + 0.3 * lampPool(sandPoint) * uGlow);
+      float sandLight = mix(0.56, 1.0, smoothstep(0.0, 2.1, sandEdge)) * (0.86 + 0.3 * lampPool(sandPoint) * uGlow);
+      // Leaves floating on the surface throw soft shade.
+      for (int slot = 0; slot < ${MAX_SHADE}; slot += 1) {
+        if (slot >= uShadeCount) break;
+        vec4 leaf = uShade[slot];
+        envShade *= 1.0 - leaf.w * (1.0 - smoothstep(0.5, 1.2, length(sandPoint.xz - leaf.xy) / leaf.z));
+      }
+      // With the lamp off only the room's cool dimness reaches it.
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.86, 1.0), diffuseColor.rgb, 0.25 + 0.75 * uLit);
+      diffuseColor.rgb *= sandLight * mix(1.0, envShade, 0.6 * uLit);
     }`,
   });
   const sand = new Mesh(new BufferGeometry(), sandMaterial);

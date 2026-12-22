@@ -5,33 +5,16 @@
 import { useState } from "react";
 import { Droplets, Utensils } from "lucide-react";
 
-import type { BodyShape, DiseaseCode, FinKind, Fish, FishLook, PatternKind, Rarity, WaterRange } from "../../api/types";
+import type { DiseaseCode, Fish, Rarity, WaterRange } from "../../api/types";
 import EggSprite from "../../fish/EggSprite";
 import FishPlate from "../../fish/FishPlate";
 import FishSprite from "../../fish/FishSprite";
 import { FishRow, FishTile } from "../../fish/FishTile";
 import { ChainTag, ConditionTag, DiseaseTag, RarityTag, StageTag } from "../../fish/tags";
 import { Button, ButtonLink, Dialog, EmptyState, Field, Meter, Panel, Pearls, RangeGauge, Select, Stat, Tabs, Tag, TextInput } from "../../ui";
+import FishGallery from "./FishGallery";
+import { bodies, fins, look, patterns } from "./looks";
 import styles from "./kit.module.css";
-
-const bodies: BodyShape[] = ["guppy", "tetra", "betta", "angel", "goldfish", "koi", "discus", "arowana"];
-const fins: FinKind[] = ["round", "fork", "veil", "spike"];
-const patterns: PatternKind[] = ["plain", "stripes", "spots", "patches", "gradient"];
-const palettes: Array<[string, string, string]> = [
-  ["#ffb347", "#fff3d6", "#ff7d4d"],
-  ["#5fd3c4", "#e9fff9", "#2f9fb8"],
-  ["#ff8fa3", "#ffe3ea", "#e2557b"],
-  ["#8fb8ff", "#eef4ff", "#5a7fe0"],
-  ["#ffd966", "#fffbe0", "#f2a93b"],
-  ["#f4f1ea", "#ff6b4a", "#ffb199"],
-  ["#c9a8ff", "#f5edff", "#9b6dff"],
-  ["#e8c35a", "#fff4c2", "#b8862b"],
-];
-
-function look(index: number, overrides: Partial<FishLook> = {}): FishLook {
-  const [primary, secondary, accent] = palettes[index % palettes.length];
-  return { body: bodies[index % bodies.length], fin: fins[index % fins.length], pattern: patterns[index % patterns.length], primary, secondary, accent, shimmer: index % 3 === 0, ...overrides };
-}
 
 function demoFish(index: number, overrides: Partial<Fish> = {}): Fish {
   const rarities: Rarity[] = ["common", "rare", "epic", "legendary"];
@@ -92,7 +75,7 @@ export default function KitPage() {
         <p className={styles.lede}>A dim room with one lit tank. Chrome is matte; only water glows. Colour carries meaning, never decoration.</p>
       </header>
 
-      <Panel title="Fish" lede="Eight body shapes, four tails, five patterns. Drawn from genes by FishSprite.">
+      <Panel title="Fish" lede="Eight body shapes, four tails, five patterns. Drawn from genes by FishSprite; every combination is in the gallery at the foot of this page.">
         <div className={styles.grid}>
           {bodies.map((body, index) => (
             <figure key={body} className={styles.cell}>
@@ -213,6 +196,8 @@ export default function KitPage() {
           Pair two adult fish in the hatchery, or buy an egg from supplies.
         </EmptyState>
       </Panel>
+
+      <FishGallery />
 
       <Dialog
         open={open}

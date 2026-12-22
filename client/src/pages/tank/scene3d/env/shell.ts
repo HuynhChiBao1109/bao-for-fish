@@ -131,9 +131,9 @@ export function createShell(shared: Shared, firstDims: TankDims): Shell {
 
         // Lit water in front of a dark room: deep at the foot, luminous where the lamp reaches.
         float rise = clamp((p.y + 4.4) / (SURFACE_Y + 4.4), 0.0, 1.0);
-        vec3 colour = mix(uRoom, uDeep, 0.5) * mix(0.62, 1.0, rise);
         float across = (p.z - LAMP_Z) / 3.6;
         float along = p.x / (uHalfWidth + 1.0);
+        vec3 colour = mix(uRoom, uDeep, 0.5) * mix(0.55, 1.0, rise) * (side ? 1.0 : 1.0 - 0.3 * along * along);
         float pool = side ? exp(-across * across) : 0.78 * (1.0 - 0.42 * along * along);
         float shine = exp(-max(under, 0.0) * 0.34) * pool;
         colour += uTop * (uGlow * 0.34 * shine) + uMid * (uLit * 0.16 * rise);
@@ -231,6 +231,7 @@ export function createShell(shared: Shared, firstDims: TankDims): Shell {
           sand *= 0.82 + 0.3 * clumps + 0.22 * grains;
           // Lit from above through the water, so it takes the water's colour and dims with depth.
           vec3 light = mix(uTop, vec3(1.0), 0.55) * (0.07 + 0.6 * uLit * (1.0 - 0.55 * uMurk)) * mix(1.0, 0.5, smoothstep(0.0, 0.45, below));
+          sand = mix(vec3(dot(sand, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.86, 1.0), sand, 0.25 + 0.75 * uLit);
           colour = sand * light + uRay * ((1.0 - smoothstep(0.0, 0.03, below)) * 0.07 * uLit);
           alpha = 1.0;
         } else {
@@ -413,7 +414,7 @@ export function createShell(shared: Shared, firstDims: TankDims): Shell {
     setDims: build,
     update({ rig }) {
       // The diffuser burns in the lamp's colour; switched off it is a pale panel in the dark.
-      lampGlow.value.copy(rig.key).multiplyScalar(0.012 + 2.4 * rig.lit);
+      lampGlow.value.copy(rig.key).multiplyScalar(0.012 + 1.5 * rig.lit);
       // The film quad covers a third of the pane: leave it out until the water is dirty enough to show it.
       front.geometry.setDrawRange(0, rig.murk > 0.52 ? Infinity : filmStart);
     },

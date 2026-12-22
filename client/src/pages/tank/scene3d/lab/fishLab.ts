@@ -6,6 +6,7 @@
  *   /lab.html?view=fish&mode=tails&yaw=35&t=1.2
  *     mode      samples (the lab's 14 fish, the default) | bodies (one of each shape)
  *               | tails (every body × tail) | patterns (every body × pattern) | ills (every body × symptom)
+ *               | shimmer (every body, plain beside pearly)
  *     body      keep only these body shapes, e.g. body=koi or body=koi,betta
  *     fin, pattern, shimmer (1|0), primary, secondary, accent (rrggbb)   override every fish's look
  *     disease   ich | fin_rot | bloat on every fish
@@ -13,14 +14,16 @@
  *     pitch     degrees the camera is raised above the fish (90 = straight down on their backs)
  *     spin      1 = keep turning the turntable
  *     t         seconds of swimming, then freeze (the same picture every time)
+ *     step      with t: each next fish is this many seconds further on, and all share one seed. A film strip of the motion.
  *     still     1 = motion off from the start: the pose a fish holds with reduced motion
  *     beat      tail-beat rate, 0.5 idling to 2.6 darting (default 1)     turn   -1 to 1
  *     light     aqua | sunset | moon        lit   1 | 0        murk   0–1
  *     cols      fish per row                zoom  1 = the whole grid fits
+ *     cell      width of a grid cell, 1 = room for a fish side on; less packs head-on views closer
  *     labels    0 hides the names           ghost 1 draws the 2D sprite's outlines over each fish (side view only)
  *     seed      first fish's seed (each next fish adds one)
  */
-import { Color, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderer, NeutralToneMapping } from "three";
+import { Color, Mesh, NeutralToneMapping, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderer } from "three";
 
 import type { BodyShape, DiseaseCode, FinKind, FishLook, PatternKind } from "../../../../api/types";
 import { SHAPES, tailPath } from "../../../../fish/shapes";
@@ -50,7 +53,7 @@ const COLOURS: Record<BodyShape, [string, string, string, boolean]> = {
 type Entry = { name: string; look: FishLook; disease: DiseaseCode | null };
 
 /** Width and height of one cell of the grid, in world units, for a fish two units long. */
-const CELL = { width: 2.25, height: 1.5 };
+const CELL_SIZE = { width: 2.25, height: 1.5 };
 const FISH_SIZE = 2;
 /** The fish hang as far from the camera as they would in the tank, so the haze is the tank's too. */
 const DISTANCE = 17;
@@ -79,6 +82,9 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
   } else if (mode === "ills") {
     for (const body of BODIES) for (const disease of ILLS) entries.push({ name: `${body} · ${disease ?? "well"}`, look: base(body, "spots", "veil"), disease });
     columns = ILLS.length;
+  } else if (mode === "shimmer") {
+    for (const body of BODIES) for (const shimmer of [false, true]) entries.push({ name: `${body} · ${shimmer ? "shimmer" : "plain"}`, look: { ...base(body, "stripes", "fork"), shimmer }, disease: null });
+    columns = 4;
   } else if (mode === "bodies") {
     entries = BODIES.map((body, index) => ({ name: body, look: base(body, PATTERNS[index % PATTERNS.length], FINS[index % FINS.length]), disease: null }));
   } else {
@@ -98,6 +104,7 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
     if (disease && ILLS.includes(disease)) entry.disease = disease;
   }
   columns = Math.max(1, Math.min(entries.length, Math.round(number("cols", columns))));
+  const CELL = { width: CELL_SIZE.width * number("cell", 1), height: CELL_SIZE.height };
   const rows = Math.max(1, Math.ceil(entries.length / columns));
 
   // --- Stage
@@ -108,7 +115,7 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:absolute;inset:0;pointer-events:none";
   const readout = document.createElement("div");
-  readout.style.cssText = "position:absolute;left:10px;bottom:8px;font:500 11px/1.4 ui-monospace,monospace;color:rgba(236,247,244,.62)";
+  readout.style.cssText = "position:absolute;left:10px;top:8px;font:500 11px/1.4 ui-monospace,monospace;color:rgba(236,247,244,.62)";
   root.append(canvas, overlay, readout);
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -153,34 +160,41 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
   const yaw = (number("yaw", 0) * Math.PI) / 180;
   const pitch = (number("pitch", 0) * Math.PI) / 180;
   const firstSeed = number("seed", 1);
+  const step = number("step", 0);
+  // The grid lies square to the camera, so raising the camera shows every fish from above, not the rows behind one another.
+  const centre = new Vector3(0, 0, -2);
+  const toCamera = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+  const upward = new Vector3(0, Math.cos(pitch), -Math.sin(pitch));
   const actors: FishActor[] = entries.map((entry, index) => {
-    const actor = createFishActor({ look: entry.look, disease: entry.disease, seed: firstSeed + index, renderer });
+    const actor = createFishActor({ look: entry.look, disease: entry.disease, seed: step > 0 ? firstSeed : firstSeed + index, renderer });
     const column = index % columns;
     const row = Math.floor(index / columns);
-    actor.object.position.set((column - (columns - 1) / 2) * CELL.width, ((rows - 1) / 2 - row) * CELL.height, -2);
+    actor.object.position.copy(centre).addScaledVector(upward, ((rows - 1) / 2 - row) * CELL.height);
+    actor.object.position.x += (column - (columns - 1) / 2) * CELL.width;
     actor.object.scale.setScalar(FISH_SIZE);
     actor.object.rotation.set(0, yaw, 0);
     scene.add(actor.object);
     return actor;
   });
 
-  // --- Camera: far enough that every fish is seen nearly square on, raised by `pitch`
-  const camera = new PerspectiveCamera(20, 1, 1, 80);
+  // --- Camera: no perspective, so every fish in the grid is seen from exactly the same side; raised by `pitch`
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 80);
   const zoom = number("zoom", 1);
+  let pixelsPerUnit = 1;
   const frame = () => {
     const width = Math.max(1, root.clientWidth);
     const height = Math.max(1, root.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    const gridWidth = columns * CELL.width + 0.3;
-    const gridHeight = rows * CELL.height + 0.3;
-    const tall = Math.max(gridHeight, gridWidth / (width / height)) / zoom;
-    camera.aspect = width / height;
-    camera.fov = (2 * Math.atan(tall / 2 / DISTANCE) * 180) / Math.PI;
-    camera.position.set(0, Math.sin(pitch) * DISTANCE, -2 + Math.cos(pitch) * DISTANCE);
-    camera.up.set(0, 1, 0);
-    if (Math.abs(Math.cos(pitch)) < 1e-3) camera.up.set(0, 0, -1);
-    camera.lookAt(0, 0, -2);
+    const tall = Math.max(rows * CELL.height, (columns * CELL.width) / (width / height)) / zoom;
+    pixelsPerUnit = height / tall;
+    camera.top = tall / 2;
+    camera.bottom = -tall / 2;
+    camera.right = (tall / 2) * (width / height);
+    camera.left = -camera.right;
+    camera.position.copy(centre).addScaledVector(toCamera, DISTANCE);
+    camera.up.copy(upward);
+    camera.lookAt(centre);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     label();
@@ -202,8 +216,7 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
       const right = onScreen(actor, 0.5, 0);
       const up = onScreen(actor, 0, 0.3);
       if (params.get("labels") !== "0") {
-        const under = onScreen(actor, 0, -CELL.height / FISH_SIZE / 2 + 0.035);
-        html += `<div style="position:absolute;left:${under.x.toFixed(1)}px;top:${under.y.toFixed(1)}px;transform:translate(-50%,-100%);font:500 11px/1.2 'Be Vietnam Pro',system-ui,sans-serif;color:rgba(236,247,244,.7);white-space:nowrap">${entry.name}</div>`;
+        html += `<div style="position:absolute;left:${middle.x.toFixed(1)}px;top:${(middle.y + (CELL.height / 2) * pixelsPerUnit - 4).toFixed(1)}px;transform:translate(-50%,-100%);font:500 11px/1.2 'Be Vietnam Pro',system-ui,sans-serif;color:rgba(236,247,244,.7);white-space:nowrap">${entry.name}</div>`;
       }
       if (params.get("ghost") === "1") {
         const shape = SHAPES[entry.look.body];
@@ -229,7 +242,10 @@ export function mountFishLab(root: HTMLElement, params: URLSearchParams) {
   const pose = { beat: number("beat", 1), turn: number("turn", 0) };
   if (frozenAt !== null && !still) {
     // Swim there in small steps, as the tank would, so eased values settle the same way.
-    for (let time = 0; time < frozenAt; time += 1 / 60) for (const actor of actors) actor.update({ dt: Math.min(1 / 60, frozenAt - time), ...pose });
+    actors.forEach((actor, index) => {
+      const until = frozenAt + index * step;
+      for (let time = 0; time < until; time += 1 / 60) actor.update({ dt: Math.min(1 / 60, until - time), ...pose });
+    });
   }
   const moving = !still && frozenAt === null;
   let last = 0;

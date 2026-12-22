@@ -778,7 +778,7 @@ Server chỉ trả metadata cho cá đang ở trạng thái `pending` hoặc `mi
 
 Hai endpoint này vẫn hoạt động khi minting bị tắt, vì token đã mint không biến mất theo cấu hình của server. Chúng trả kèm `Access-Control-Allow-Origin: *` (ví chạy trong trình duyệt cần đọc được) và `Cache-Control: public, max-age=60`.
 
-Ảnh SVG được vẽ bằng đúng bộ hình dạng mà game dùng ([server/internal/chain/shapes.go](server/internal/chain/shapes.go) là bản Go của [client/src/fish/shapes.ts](client/src/fish/shapes.ts), có test so từng đường nét với client). Ảnh phụ thuộc cả trạng thái game: cá bột vẽ nhỏ hơn cá trưởng thành, nên ảnh thay đổi khi cá lớn.
+Ảnh SVG được vẽ bằng đúng bộ hình dạng và nét vẽ mà game dùng: [server/internal/chain/shapes.go](server/internal/chain/shapes.go) là bản Go của [client/src/fish/shapes.ts](client/src/fish/shapes.ts) (các đường viền), [server/internal/chain/art.go](server/internal/chain/art.go) là bản Go của [client/src/fish/fishArt.ts](client/src/fish/fishArt.ts) (mắt, mang, vảy, sọc, đốm, tia vây, tông màu của vây), và `svg.go` vẽ lại đúng từng phần tử của `FishSprite` phía client. Test so từng đường nét và toàn bộ hình vẽ với client; sau khi sửa `FishSprite.tsx` hoặc `fishArt.ts` phải chạy lại `node server/internal/chain/testdata/golden.cjs` (từ thư mục gốc) rồi chỉnh `svg.go`, `art.go` cho khớp, nếu không test sẽ báo lỗi. Ảnh phụ thuộc cả trạng thái game: cá bột vẽ nhỏ hơn cá trưởng thành, nên ảnh thay đổi khi cá lớn.
 
 Lưu ý vận hành:
 
@@ -1459,9 +1459,9 @@ Gói [server/internal/chain/](server/internal/chain/) chứa mọi thứ biết 
 | [server/internal/chain/rpc.go](server/internal/chain/rpc.go) | Client JSON-RPC tối giản: giới hạn thời gian và kích thước phản hồi | Mục 2.6 |
 | [server/internal/chain/erc721.go](server/internal/chain/erc721.go) | Các lời gọi chỉ đọc tới contract (`ownerOf`, `balanceOf`, `tokenOfOwnerByIndex`, `genesOf`), đọc receipt và log `FishMinted` | Mục 6.5, 7.3 |
 | [server/internal/chain/metadata.go](server/internal/chain/metadata.go) | Dựng JSON metadata của token | Phần 8 |
-| [server/internal/chain/svg.go](server/internal/chain/svg.go), [shapes.go](server/internal/chain/shapes.go) | Vẽ ảnh SVG của cá từ cùng bộ hình dạng với client | Phần 8 |
+| [server/internal/chain/svg.go](server/internal/chain/svg.go), [shapes.go](server/internal/chain/shapes.go), [art.go](server/internal/chain/art.go) | Vẽ ảnh SVG của cá từ cùng bộ hình dạng và nét vẽ với client | Phần 8 |
 | [server/internal/chain/chain.go](server/internal/chain/chain.go) | Kiểm tra và chuẩn hoá địa chỉ, hash giao dịch, DNA | |
-| [server/internal/chain/testdata/](server/internal/chain/testdata/) | Bản sao bộ số mẫu của contract và ảnh mẫu để so | Mục 6.3 |
+| [server/internal/chain/testdata/](server/internal/chain/testdata/) | Bản sao bộ số mẫu của contract và ảnh mẫu để so; `golden.cjs` tạo ảnh mẫu từ chính code vẽ cá của client | Mục 6.3 |
 
 Phần nối gói đó vào trò chơi:
 
@@ -1497,7 +1497,7 @@ Phần nối gói đó vào trò chơi:
 | [client/src/pages/wallet/HowItWorks.tsx](client/src/pages/wallet/HowItWorks.tsx) | Đoạn giải thích ngắn cho người chơi | |
 | [client/src/pages/fish/OwnershipPanel.tsx](client/src/pages/fish/OwnershipPanel.tsx) | Trạng thái on-chain trong hồ sơ từng con cá, link tới explorer | Mục 4.4 |
 | [client/src/pages/market/marketRules.ts](client/src/pages/market/marketRules.ts) | Lý do một con cá không rao bán được, trong đó có "đã on-chain" | Mục 4.4 |
-| [client/src/fish/shapes.ts](client/src/fish/shapes.ts) | Bộ hình dạng cá. Server có bản Go tương ứng để vẽ ảnh NFT | Phần 8 |
+| [client/src/fish/shapes.ts](client/src/fish/shapes.ts), [fishArt.ts](client/src/fish/fishArt.ts) | Bộ hình dạng cá và các nét vẽ trên thân cá. Server có bản Go tương ứng để vẽ ảnh NFT | Phần 8 |
 
 ### 17.5 Một lần mint đi qua những file nào
 

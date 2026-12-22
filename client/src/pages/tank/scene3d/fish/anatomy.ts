@@ -149,10 +149,10 @@ export function anatomyOf(body: BodyShape): Anatomy {
     const u = (xNose - x) / length;
     const { half } = section(x);
     const wide = halfWidth(x);
-    const bell = Math.exp(-(((u - 0.47) / 0.21) ** 2));
+    const bell = Math.exp(-(((u - 0.47) / 0.23) ** 2));
     // Mostly the belly, a little the flanks, hardly the back.
     const share = 0.3 + 0.7 * (0.5 - 0.5 * Math.cos(theta));
-    const amount = 0.17 * maxHalf * bell * share;
+    const amount = 0.24 * maxHalf * bell * share;
     const ny = -wide * Math.cos(theta);
     const nz = half * Math.abs(Math.sin(theta));
     const size = Math.hypot(ny, nz) || 1;

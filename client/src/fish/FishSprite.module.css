@@ -17,8 +17,14 @@
 
 .body,
 .tail,
-.pectoral {
+.pectoral,
+.sheen {
   transform-box: view-box;
+}
+
+.glints {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .sprite[data-animated="true"] .tail {
@@ -29,20 +35,30 @@
   animation: finFlutter 1.3s ease-in-out infinite alternate;
 }
 
-/* Fin rot: fins look thin and frayed. */
-.sprite[data-disease="fin_rot"] .fins,
-.sprite[data-disease="fin_rot"] .tail {
-  opacity: 0.5;
-  stroke: #04202b;
-  stroke-opacity: 0.5;
-  stroke-width: 1.4;
-  stroke-dasharray: 3 3;
+/* The pearly band drifts along the flank and back, and the glints breathe. */
+.sprite[data-animated="true"] .sheen {
+  animation: sheenDrift 5.2s ease-in-out infinite alternate;
 }
 
-/* Bloat: a swollen body. */
+.sprite[data-animated="true"] .glints {
+  animation: glintPulse 2.6s ease-in-out infinite alternate;
+}
+
+/* Fin rot: the fins are drawn ragged (see frayed() in the component); here they turn thin, with a milky edge. */
+.sprite[data-disease="fin_rot"] .fins,
+.sprite[data-disease="fin_rot"] .tail,
+.sprite[data-disease="fin_rot"] .pectoral {
+  opacity: 0.66;
+}
+
+.sprite[data-disease="fin_rot"] .membrane {
+  stroke: #f3efe2;
+  stroke-opacity: 0.75;
+}
+
+/* Bloat: the belly swells. The component sets the origin high on the body, so the back stays put. */
 .sprite[data-disease="bloat"] .body {
-  transform: scaleY(1.14);
-  transform-origin: 118px 60px;
+  transform: scale(1.03, 1.2);
 }
 
 /* A sick fish swims slowly. */
@@ -67,5 +83,37 @@
 
   to {
     transform: rotate(12deg);
+  }
+}
+
+@keyframes sheenDrift {
+  from {
+    transform: translateX(-9%);
+  }
+
+  to {
+    transform: translateX(9%);
+  }
+}
+
+@keyframes glintPulse {
+  from {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* The global rule in base.css already stills every animation; this says it here too, where the motion lives. */
+@media (prefers-reduced-motion: reduce) {
+  .sprite[data-animated="true"] .tail,
+  .sprite[data-animated="true"] .pectoral,
+  .sprite[data-animated="true"] .sheen,
+  .sprite[data-animated="true"] .glints {
+    animation: none;
   }
 }

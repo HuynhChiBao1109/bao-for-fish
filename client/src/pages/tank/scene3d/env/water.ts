@@ -66,10 +66,16 @@ export function createWater(shared: Shared, firstDims: TankDims): Water {
         float band = exp(-across * across) * (1.0 - smoothstep(uHalfWidth - 1.8, uHalfWidth - 0.3, abs(p.x)));
         colour += uKey * (uLit * (1.0 - 0.5 * uMurk) * (band * (0.2 + 1.7 * net) + 0.22 * net * lampPool(p)));
 
+        // The reflection behind the back pane dies away with distance, into the room's own dark.
+        float behind = smoothstep(0.0, 0.8, (-vWorld.z - uDepth) / uDepth);
+        colour = mix(colour, uRoom, behind);
+
         gl_FragColor = vec4(colour, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * (1.0 - behind));
+        #endif
         gl_FragColor.rgb += grainAt(gl_FragCoord.xy) / 255.0;
       }
     `,
