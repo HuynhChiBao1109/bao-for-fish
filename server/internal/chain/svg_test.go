@@ -1,0 +1,594 @@
+package chain
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+const svgNamespace = "http://www.w3.org/2000/svg"
+
+// What the picture is allowed to be made of. Anything else — a script, an
+// image, a link, an event handler, a style sheet — fails the test.
+var (
+	allowedElements = map[string]bool{
+		"svg": true, "title": true, "desc": true, "defs": true,
+		"linearGradient": true, "radialGradient": true, "stop": true, "clipPath": true,
+		"g": true, "path": true, "rect": true, "circle": true, "ellipse": true, "text": true,
+	}
+	allowedAttributes = map[string]bool{
+		"xmlns": true, "width": true, "height": true, "viewBox": true, "role": true, "id": true,
+		"x": true, "y": true, "x1": true, "y1": true, "x2": true, "y2": true,
+		"cx": true, "cy": true, "r": true, "rx": true, "ry": true, "d": true,
+		"fill": true, "fill-opacity": true, "opacity": true,
+		"stroke": true, "stroke-opacity": true, "stroke-width": true, "stroke-linecap": true,
+		"stroke-linejoin": true, "stroke-dasharray": true,
+		"transform": true, "clip-path": true,
+		"offset": true, "stop-color": true, "stop-opacity": true, "gradientUnits": true, "gradientTransform": true,
+		"font-family": true, "font-size": true, "font-weight": true, "letter-spacing": true, "text-anchor": true,
+	}
+	paintPattern     = regexp.MustCompile(`^(#[0-9a-f]{6}|none|url\(#bf-[a-z]+\))$`)
+	referencePattern = regexp.MustCompile(`url\(#([^)]*)\)`)
+	pathDataPattern  = regexp.MustCompile(`^[MLCQZq0-9 .\-]+$`)
+	numberPattern    = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+)
+
+type svgElement struct {
+	name       string
+	attributes map[string]string
+	text       string
+}
+
+type svgDocument struct {
+	elements []svgElement
+}
+
+func (d svgDocument) count(name string) int {
+	total := 0
+	for _, element := range d.elements {
+		if element.name == name {
+			total++
+		}
+	}
+	return total
+}
+
+func (d svgDocument) all(name string) []svgElement {
+	var found []svgElement
+	for _, element := range d.elements {
+		if element.name == name {
+			found = append(found, element)
+		}
+	}
+	return found
+}
+
+// texts returns the character data of every element with this name.
+func (d svgDocument) texts(name string) []string {
+	var found []string
+	for _, element := range d.all(name) {
+		found = append(found, element.text)
+	}
+	return found
+}
+
+// parseSVG parses the document strictly and checks everything a safe, static,
+// self-contained picture must satisfy. It fails the test otherwise.
+func parseSVG(t *testing.T, document []byte) svgDocument {
+	t.Helper()
+	decoder := xml.NewDecoder(bytes.NewReader(document))
+	decoder.Strict = true
+
+	var parsed svgDocument
+	var open []int // indexes into parsed.elements
+	roots := 0
+	ids := map[string]bool{}
+	var references []string
+
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("the SVG is not well-formed XML: %v\n%s", err, document)
+		}
+		switch token := token.(type) {
+		case xml.StartElement:
+			if len(open) == 0 {
+				roots++
+			}
+			if token.Name.Space != svgNamespace {
+				t.Errorf("element <%s> is in namespace %q, not SVG", token.Name.Local, token.Name.Space)
+			}
+			if !allowedElements[token.Name.Local] {
+				t.Errorf("unexpected element <%s>", token.Name.Local)
+			}
+			element := svgElement{name: token.Name.Local, attributes: map[string]string{}}
+			for _, attribute := range token.Attr {
+				key := attribute.Name.Local
+				if attribute.Name.Space != "" {
+					key = attribute.Name.Space + ":" + key
+				}
+				if !allowedAttributes[key] {
+					t.Errorf("unexpected attribute %s=%q on <%s>", key, attribute.Value, element.name)
+				}
+				if _, duplicate := element.attributes[key]; duplicate {
+					t.Errorf("attribute %s appears twice on <%s>", key, element.name)
+				}
+				element.attributes[key] = attribute.Value
+
+				switch key {
+				case "fill", "stroke", "stop-color":
+					if !paintPattern.MatchString(attribute.Value) {
+						t.Errorf("%s=%q on <%s> is not a plain colour", key, attribute.Value, element.name)
+					}
+				case "d":
+					if !pathDataPattern.MatchString(attribute.Value) {
+						t.Errorf("path data %q contains unexpected characters", attribute.Value)
+					}
+				case "id":
+					if ids[attribute.Value] {
+						t.Errorf("id %q is defined twice", attribute.Value)
+					}
+					ids[attribute.Value] = true
+				case "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "width", "height",
+					"opacity", "fill-opacity", "stroke-opacity", "stop-opacity", "stroke-width", "offset",
+					"font-size", "font-weight", "letter-spacing":
+					if !numberPattern.MatchString(attribute.Value) {
+						t.Errorf("%s=%q on <%s> is not a number", key, attribute.Value, element.name)
+					}
+				}
+				for _, match := range referencePattern.FindAllStringSubmatch(attribute.Value, -1) {
+					references = append(references, match[1])
+				}
+			}
+			parsed.elements = append(parsed.elements, element)
+			open = append(open, len(parsed.elements)-1)
+		case xml.EndElement:
+			open = open[:len(open)-1]
+		case xml.CharData:
+			if len(open) == 0 {
+				if strings.TrimSpace(string(token)) != "" {
+					t.Errorf("text outside the root element: %q", token)
+				}
+				continue
+			}
+			current := &parsed.elements[open[len(open)-1]]
+			current.text += string(token)
+			if current.name != "title" && current.name != "desc" && current.name != "text" && strings.TrimSpace(string(token)) != "" {
+				t.Errorf("text %q inside <%s>", token, current.name)
+			}
+		default:
+			t.Errorf("unexpected XML construct %T: comments, processing instructions and DOCTYPEs do not belong here", token)
+		}
+	}
+
+	if roots != 1 || len(parsed.elements) == 0 || parsed.elements[0].name != "svg" {
+		t.Fatalf("the document must have exactly one <svg> root\n%s", document)
+	}
+	root := parsed.elements[0].attributes
+	if root["xmlns"] != svgNamespace || root["viewBox"] != "0 0 600 600" || root["width"] != "600" || root["height"] != "600" {
+		t.Errorf("root attributes = %v, want a 600 × 600 SVG", root)
+	}
+	for _, reference := range references {
+		if !ids[reference] {
+			t.Errorf("url(#%s) points at an id that is not defined", reference)
+		}
+	}
+	return parsed
+}
+
+func TestSVGDrawsEveryCombination(t *testing.T) {
+	golden := loadShapesGolden(t)
+	seen := map[string]string{}
+
+	for _, body := range bodyShapes {
+		for _, pattern := range patternKinds {
+			for _, fin := range finKinds {
+				for _, shimmer := range []bool{false, true} {
+					name := fmt.Sprintf("%s/%s/%s/shimmer=%v", body, pattern, fin, shimmer)
+					fish := sampleFish()
+					fish.Body, fish.Pattern, fish.Fin, fish.Shimmer = body, pattern, fin, shimmer
+					fish.Stage = "adult"
+					fish.Primary, fish.Secondary, fish.Accent = "#ff7d68", "#fff4d6", "#7fbcff"
+
+					document := SVG(fish)
+					text := string(document)
+					parsed := parseSVG(t, document)
+					if t.Failed() {
+						t.Fatalf("%s: stopping at the first broken document", name)
+					}
+
+					if previous, duplicate := seen[text]; duplicate {
+						t.Errorf("%s and %s are drawn identically", name, previous)
+					}
+					seen[text] = name
+
+					// The client's geometry, from the golden file.
+					shape := golden.Shapes[body]
+					tails := golden.Tails[body][fin]
+					whiskers := len(shape.Whiskers)
+					mustContain := map[string]string{
+						"clip of the body":   `<clipPath id="bf-body"><path d="` + shape.Body + `"/></clipPath>`,
+						"body in primary":    `<path d="` + shape.Body + `" fill="#ff7d68"/>`,
+						"tail in accent":     `<path d="` + tails.Tail + `" fill="#7fbcff"/>`,
+						"inner tail":         `<path d="` + tails.Inner + `" fill="#fff4d6" opacity="0.5"/>`,
+						"dorsal fin":         `<path d="` + shape.Dorsal + `" fill="#7fbcff"/>`,
+						"ventral fin":        `<path d="` + shape.Ventral + `" fill="#7fbcff" opacity="0.9"/>`,
+						"pectoral fin":       `<path d="` + shape.Pectoral + `" fill="#7fbcff" opacity="0.92"/>`,
+						"eye":                `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + num(shape.Eye[2]) + `" fill="#ffffff"/>`,
+						"adult-size sprite":  `<g transform="translate(300 266) scale(2.7) translate(-100 -60)">`,
+						"pattern is clipped": `<g clip-path="url(#bf-body)">`,
+					}
+					for _, whisker := range shape.Whiskers {
+						mustContain["whisker "+whisker] = `<path d="` + whisker + `" fill="none" stroke="#7fbcff" stroke-width="2" stroke-linecap="round"/>`
+					}
+					for what, fragment := range mustContain {
+						if !strings.Contains(text, fragment) {
+							t.Errorf("%s: missing the %s: %s", name, what, fragment)
+						}
+					}
+
+					// Element counts pin the pattern logic of FishSprite.tsx.
+					want := map[string]int{
+						"path":           8 + whiskers, // clip, tail, inner tail, dorsal, ventral, body, gill line, pectoral
+						"circle":         6 + 3,        // bubbles, eye
+						"ellipse":        2,            // back and belly shading
+						"rect":           3,            // water, light, caption shade
+						"linearGradient": 2,            // water, caption shade
+						"radialGradient": 1,
+						"clipPath":       1,
+						"text":           4, // rarity, token id, name, species
+						"title":          1,
+						"desc":           1,
+					}
+					switch pattern {
+					case "stripes":
+						want["path"] += 4
+						if !strings.Contains(text, `<path d="M150 0L138 120L127 120L139 0Z" fill="#fff4d6" opacity="0.62"/>`) ||
+							!strings.Contains(text, `<path d="M86 0L74 120L63 120L75 0Z" fill="#fff4d6" opacity="0.62"/>`) {
+							t.Errorf("%s: the stripes are not where the client draws them", name)
+						}
+					case "spots":
+						want["circle"] += 7
+						if !strings.Contains(text, `<circle cx="128" cy="74" r="4.5" fill="#fff4d6" opacity="0.78"/>`) {
+							t.Errorf("%s: the spots are not where the client draws them", name)
+						}
+					case "patches":
+						want["ellipse"] += 3
+						if !strings.Contains(text, `<g fill="#fff4d6" opacity="0.82"><ellipse cx="132" cy="44" rx="17" ry="11" transform="rotate(-12 132 44)"/>`) {
+							t.Errorf("%s: the patches are not where the client draws them", name)
+						}
+					case "gradient":
+						want["rect"]++
+						want["linearGradient"]++
+						if !strings.Contains(text, `<rect x="0" y="0" width="200" height="120" fill="url(#bf-fade)"/>`) ||
+							!strings.Contains(text, `<linearGradient id="bf-fade" x1="60" y1="0" x2="150" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.95"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></linearGradient>`) {
+							t.Errorf("%s: the gradient is not the client's", name)
+						}
+					}
+					if shimmer {
+						want["path"] += 2
+					}
+					for element, count := range want {
+						if got := parsed.count(element); got != count {
+							t.Errorf("%s: %d <%s> elements, want %d", name, got, element, count)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if want := len(bodyShapes) * len(patternKinds) * len(finKinds) * 2; len(seen) != want {
+		t.Fatalf("drew %d different pictures, want %d", len(seen), want)
+	}
+}
+
+func TestSVGCaption(t *testing.T) {
+	parsed := parseSVG(t, SVG(sampleFish()))
+
+	if got := parsed.texts("title"); len(got) != 1 || got[0] != "Bao #42" {
+		t.Errorf("title = %q, want Bao #42", got)
+	}
+	if got := parsed.texts("desc"); len(got) != 1 || got[0] != "Cloudscale Guppy, a fish from Bao for Fish" {
+		t.Errorf("desc = %q", got)
+	}
+	want := []string{"LEGENDARY", "#42", "Bao", "Cloudscale Guppy"}
+	if got := parsed.texts("text"); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("caption = %q, want %q", got, want)
+	}
+	if rarity := parsed.all("text")[0]; rarity.attributes["fill"] != "#ffc861" {
+		t.Errorf("legendary is printed in %s, want the game's #ffc861", rarity.attributes["fill"])
+	}
+
+	t.Run("a long name is printed smaller and cut", func(t *testing.T) {
+		short := parseSVG(t, SVG(sampleFish())).all("text")[2]
+		fish := sampleFish()
+		fish.Name = "Bao the Magnificent, Guardian of the Seven Reefs"
+		long := parseSVG(t, SVG(fish)).all("text")[2]
+		if long.text != "Bao the Magnificent, Guardian…" {
+			t.Errorf("caption name = %q", long.text)
+		}
+		if short.attributes["font-size"] != "40" {
+			t.Errorf("a short name is printed at %s, want 40", short.attributes["font-size"])
+		}
+		var size float64
+		fmt.Sscan(long.attributes["font-size"], &size)
+		if size < 16 || size >= 40 {
+			t.Errorf("a 30-character name is printed at %v, want smaller than 40 and at least 16", size)
+		}
+	})
+
+	t.Run("no rarity, no species", func(t *testing.T) {
+		fish := sampleFish()
+		fish.Rarity, fish.SpeciesName = "mythic", ""
+		got := parseSVG(t, SVG(fish))
+		if texts := got.texts("text"); fmt.Sprint(texts) != fmt.Sprint([]string{"#42", "Bao"}) {
+			t.Errorf("caption = %q, want only the id and the name", texts)
+		}
+		if desc := got.texts("desc"); desc[0] != "A fish from Bao for Fish" {
+			t.Errorf("desc = %q", desc)
+		}
+	})
+}
+
+func TestSVGScalesYoungFish(t *testing.T) {
+	for stage, scale := range map[string]string{"fry": "1.485", "juvenile": "2.106", "adult": "2.7", "": "2.7", "elder": "2.7"} {
+		fish := sampleFish()
+		fish.Stage = stage
+		want := `<g transform="translate(300 266) scale(` + scale + `) translate(-100 -60)">`
+		if !strings.Contains(string(SVG(fish)), want) {
+			t.Errorf("stage %q: missing %s", stage, want)
+		}
+	}
+}
+
+func TestSVGIsDeterministic(t *testing.T) {
+	first := SVG(sampleFish())
+	for i := 0; i < 20; i++ {
+		if again := SVG(sampleFish()); !bytes.Equal(first, again) {
+			t.Fatalf("run %d produced a different document", i)
+		}
+	}
+	changed := sampleFish()
+	changed.Primary = "#123456"
+	if bytes.Equal(first, SVG(changed)) {
+		t.Fatal("the primary colour does not show in the picture")
+	}
+}
+
+// The name is typed by a keeper and shown to strangers on marketplaces.
+func TestSVGWithAHostileName(t *testing.T) {
+	plain := parseSVG(t, SVG(sampleFish()))
+
+	names := map[string]string{
+		"markup":              hostileName,
+		"attribute breakout":  `Bao" onload="alert(1)`,
+		"single quotes":       `Bao' onload='alert(1)`,
+		"entity":              `Bao &lt;script&gt; &#60;script&#62; &amp;`,
+		"entity declaration":  `<!DOCTYPE svg [<!ENTITY x "boom">]>&x;`,
+		"CDATA":               `]]><script>alert(1)</script><![CDATA[`,
+		"comment":             `--><script>alert(1)</script><!--`,
+		"processing":          `<?xml-stylesheet href="https://evil.example/x.css"?>`,
+		"control characters":  "Bao\x00\x01\x08\x0b\x0c\x1b\x7f<script>",
+		"XML noncharacters":   "Bao\ufffe\uffff<script>",
+		"invalid UTF-8":       "Bao\xff\xfe<script>\xc0\xaf",
+		"foreign object":      `<foreignObject><iframe src="https://evil.example"/></foreignObject>`,
+		"image and animation": `<image href="https://evil.example/t.gif"/><animate attributeName="x"/>`,
+	}
+	for label, name := range names {
+		t.Run(label, func(t *testing.T) {
+			fish := sampleFish()
+			fish.Name = name
+			fish.SpeciesName = name
+			document := SVG(fish)
+			parsed := parseSVG(t, document) // fails on any element or attribute that is not allowed
+
+			if len(parsed.elements) != len(plain.elements) {
+				t.Errorf("the name changed the structure: %d elements instead of %d", len(parsed.elements), len(plain.elements))
+			}
+			for i := range parsed.elements {
+				if i < len(plain.elements) && parsed.elements[i].name != plain.elements[i].name {
+					t.Errorf("element %d is <%s>, want <%s>", i, parsed.elements[i].name, plain.elements[i].name)
+					break
+				}
+			}
+			lower := strings.ToLower(string(document))
+			for _, forbidden := range []string{"<script", "<foreignobject", "<iframe", "<image", "<animate", "<!doctype", "<!entity", "<![cdata[", "<?", "<!--"} {
+				if strings.Contains(lower, forbidden) {
+					t.Errorf("the document contains %q", forbidden)
+				}
+			}
+		})
+	}
+
+	t.Run("the text itself is shown, as text", func(t *testing.T) {
+		fish := sampleFish()
+		fish.Name = hostileName
+		parsed := parseSVG(t, SVG(fish))
+		if got := parsed.texts("title")[0]; got != hostileName+" #42" {
+			t.Errorf("title = %q, want the name as plain text", got)
+		}
+		// The caption shows the first 30 characters.
+		if got := parsed.texts("text")[2]; got != `</text><script>alert(1)</scri…` {
+			t.Errorf("caption = %q", got)
+		}
+	})
+}
+
+func TestSVGWithHostileFields(t *testing.T) {
+	const payload = `"/><script>alert(1)</script><g x="`
+	plain := sampleFish()
+	plain.Rarity = "mythic" // not a known rarity: no rarity label, like the hostile case below
+
+	t.Run("colours fall back to the defaults", func(t *testing.T) {
+		badColours := []string{
+			"", "red", "#fff", "#12345", "#1234567", "#12345g", "123456", " #123456", "#123456 ",
+			`#123456" onload="alert(1)`, "url(https://evil.example/x.svg#a)", "url(javascript:alert(1))",
+			"#123456;background:url(x)", payload, "rgb(0,0,0)", "#123456\n",
+		}
+		defaults := sampleFish()
+		defaults.Primary, defaults.Secondary, defaults.Accent = defaultPrimary, defaultSecondary, defaultAccent
+		want := SVG(defaults)
+
+		for _, bad := range badColours {
+			fish := sampleFish()
+			fish.Primary, fish.Secondary, fish.Accent = bad, bad, bad
+			document := SVG(fish)
+			parseSVG(t, document)
+			if !bytes.Equal(document, want) {
+				t.Errorf("colour %q is not replaced by the default colours", bad)
+			}
+		}
+		if !strings.Contains(string(want), `fill="`+defaultPrimary+`"`) || !strings.Contains(string(want), `fill="`+defaultAccent+`"`) {
+			t.Errorf("the default colours are not in the picture")
+		}
+	})
+
+	t.Run("a valid colour is used, in lower case", func(t *testing.T) {
+		fish := sampleFish()
+		fish.Primary = "#AB12EF"
+		text := string(SVG(fish))
+		if !strings.Contains(text, `fill="#ab12ef"`) || strings.Contains(text, "#AB12EF") {
+			t.Errorf("#AB12EF should be written as #ab12ef")
+		}
+	})
+
+	t.Run("codes that are not in the vocabulary", func(t *testing.T) {
+		fallback := plain
+		fallback.Body, fallback.Pattern, fallback.Fin, fallback.Stage = "guppy", "plain", "round", "adult"
+		want := SVG(fallback)
+
+		fish := plain
+		fish.Body, fish.Pattern, fish.Fin, fish.Stage, fish.Rarity = payload, payload, payload, payload, payload
+		fish.Sex, fish.Genes = payload, payload
+		document := SVG(fish)
+		parseSVG(t, document)
+		if !bytes.Equal(document, want) {
+			t.Errorf("unknown codes must draw a plain adult guppy with a round tail and no rarity label\n got %s\nwant %s", document, want)
+		}
+	})
+}
+
+func TestSVGOfAFishTheGameDoesNotKnow(t *testing.T) {
+	fish := sampleFish()
+	fish.InGame = false
+	fish.Name = hostileName
+	fish.SpeciesName = hostileName
+	fish.Primary = "#ff0000"
+
+	document := SVG(fish)
+	parsed := parseSVG(t, document)
+	text := string(document)
+
+	if got := parsed.texts("title")[0]; got != "Bao Fish #42" {
+		t.Errorf("title = %q, want Bao Fish #42", got)
+	}
+	if got, want := parsed.texts("text"), []string{"#42", "Bao Fish", "Not in the game right now"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("caption = %q, want %q", got, want)
+	}
+	if strings.Contains(text, "#ff0000") || strings.Contains(text, "script") {
+		t.Errorf("the placeholder must ignore the fish's fields")
+	}
+	if !strings.Contains(text, `stroke-dasharray="4 3"`) {
+		t.Errorf("the placeholder should be a dashed outline")
+	}
+	if bytes.Equal(document, SVG(sampleFish())) {
+		t.Errorf("the placeholder looks like the real fish")
+	}
+	// And it is the same whatever the caller left in the other fields.
+	if !bytes.Equal(document, SVG(Fish{TokenID: 42, Body: "guppy"})) {
+		t.Errorf("the placeholder depends on fields it should ignore")
+	}
+}
+
+func TestEscapeXML(t *testing.T) {
+	got := escapeXML(`<a href="x" title='y'>&amp;</a>`)
+	const want = `&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;amp;&lt;/a&gt;`
+	if got != want {
+		t.Fatalf("escapeXML = %s, want %s", got, want)
+	}
+}
+
+func TestNum(t *testing.T) {
+	for value, want := range map[float64]string{
+		0: "0", 300: "300", -100: "-100", 2.7: "2.7", 1.4850000000000003: "1.485", 2.1060000000000003: "2.106",
+		3.1899999999999995: "3.19", 151.07999999999998: "151.08", 0.0004: "0", -0.0004: "0", 4.5: "4.5",
+	} {
+		if got := num(value); got != want {
+			t.Errorf("num(%v) = %q, want %q", value, got, want)
+		}
+	}
+}
+
+// Set CHAIN_SVG_SAMPLES to a directory to write a gallery of pictures there:
+//
+//	CHAIN_SVG_SAMPLES=/tmp/fish go test ./internal/chain -run TestWriteSVGSamples
+//
+// It is how the drawings are reviewed by eye; it writes nothing otherwise.
+func TestWriteSVGSamples(t *testing.T) {
+	directory := os.Getenv("CHAIN_SVG_SAMPLES")
+	if directory == "" {
+		t.Skip("CHAIN_SVG_SAMPLES is not set")
+	}
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		t.Fatalf("create %s: %v", directory, err)
+	}
+
+	type sample struct {
+		file string
+		fish Fish
+	}
+	look := func(id uint64, name, species, body, pattern, fin, primary, secondary, accent string, shimmer bool, stage, rarity string) Fish {
+		return Fish{
+			TokenID: id, InGame: true, Name: name, SpeciesName: species,
+			Body: body, Pattern: pattern, Fin: fin, Primary: primary, Secondary: secondary, Accent: accent, Shimmer: shimmer,
+			Sex: "female", Genes: "0x" + strings.Repeat("ab", 32), Level: 3, Stage: stage, Rarity: rarity,
+		}
+	}
+	samples := []sample{
+		{"guppy-gradient-veil", look(1, "Bao", "Cloudscale Guppy", "guppy", "gradient", "veil", "#94e6c8", "#c6f1db", "#42f0c4", true, "adult", "common")},
+		{"tetra-plain-fork", look(2, "Moss", "Deepwood Tetra", "tetra", "plain", "fork", "#79d98c", "#c6f1db", "#7bd651", false, "adult", "common")},
+		{"betta-gradient-veil", look(3, "Sunny", "Firetail Betta", "betta", "gradient", "veil", "#fbb733", "#ffe7c2", "#f8574a", false, "adult", "rare")},
+		{"angel-stripes-spike", look(4, "Cloud", "Azurefin Angelfish", "angel", "stripes", "spike", "#5e9df7", "#cce6ff", "#3dadff", false, "adult", "rare")},
+		{"goldfish-patches-round", look(5, "Mochi", "Moonlit Goldfish", "goldfish", "patches", "round", "#f9813c", "#fff4d6", "#ffc61a", true, "adult", "epic")},
+		{"koi-spots-fork", look(6, "Cá Vàng Nhỏ", "Coral Koi", "koi", "spots", "fork", "#f1ece0", "#ffb38a", "#f5434f", false, "adult", "epic")},
+		{"discus-stripes-round", look(7, "Yuzu", "Pearl Discus", "discus", "stripes", "round", "#b79cf5", "#ecdcff", "#f54ea2", false, "adult", "legendary")},
+		{"arowana-plain-spike", look(8, "Long", "Bao Dragonfish", "arowana", "plain", "spike", "#f5d04a", "#fff0ad", "#f8574a", true, "adult", "legendary")},
+		{"fry-guppy", look(9, "Pip", "Cloudscale Guppy", "guppy", "spots", "round", "#f08a7a", "#ffe9d6", "#9d8bf9", false, "fry", "common")},
+		{"juvenile-betta", look(10, "Nori", "Firetail Betta", "betta", "patches", "spike", "#8aa2f7", "#dbe8ff", "#f54ea2", false, "juvenile", "rare")},
+		{"long-name", look(11, "Bao the Magnificent, Guardian of the Seven Reefs", "Azurefin Angelfish", "angel", "gradient", "veil", "#f07fb0", "#ffd6e6", "#aa6cf5", true, "adult", "rare")},
+		{"hostile-name", look(12, hostileName, `"><img src=x onerror=alert(1)>`, "koi", "patches", "veil", "#94e6c8", "#c6f1db", "#42f0c4", false, "adult", "epic")},
+		{"unknown-fish", Fish{TokenID: 404}},
+	}
+	for _, body := range bodyShapes {
+		for _, fin := range finKinds {
+			samples = append(samples, sample{"grid-" + body + "-" + fin, look(100, strings.ToUpper(body[:1])+body[1:], fin+" tail", body, "plain", fin, "#f9813c", "#fff4d6", "#3dadff", false, "adult", "common")})
+		}
+	}
+
+	var page strings.Builder
+	page.WriteString("<!doctype html><meta charset=\"utf-8\"><title>BaoFish NFT images</title>\n" +
+		"<style>body{margin:16px;background:#061c26;display:grid;grid-template-columns:repeat(4,300px);gap:12px}img{width:300px;height:300px;display:block}</style>\n")
+	for _, item := range samples {
+		document := SVG(item.fish)
+		parseSVG(t, document)
+		path := filepath.Join(directory, item.file+".svg")
+		if err := os.WriteFile(path, document, 0o644); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+		fmt.Fprintf(&page, "<img src=%q alt=%q>\n", item.file+".svg", item.file)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "index.html"), []byte(page.String()), 0o644); err != nil {
+		t.Fatalf("write the index: %v", err)
+	}
+	t.Logf("wrote %d pictures and index.html to %s", len(samples), directory)
+}
