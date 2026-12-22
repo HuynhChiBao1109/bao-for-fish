@@ -42,6 +42,7 @@ npm install
 | `npm run node` | Starts a local chain at `http://127.0.0.1:8545` (chain id `31337`). Keep it running. |
 | `npm run deploy:local` | Deploys to the local chain and writes `deployments/localhost.json`. |
 | `npm run mint:local` | Demo on the local chain: signs a voucher, mints it from another account, prints owner, genes and token URI. |
+| `npm run e2e:local` | Checks the whole flow through the game API on the local chain: wallet sign-in, mint, metadata, transfer, ownership check. Needs an API of its own on `:4011`; run without one, it deploys a fresh contract for it (not recorded in `deployments/`) and prints the settings. See the header of `scripts/e2e-local.ts`. |
 | `npm run deploy:amoy` | Deploys to the Polygon Amoy testnet and writes `deployments/amoy.json`. |
 | `npm run export-abi` | Writes the contract ABI to `abi/BaoFish.json`. Run it after changing the contract. |
 | `npm run vector` | Regenerates `fixtures/voucher-vector.json`. |

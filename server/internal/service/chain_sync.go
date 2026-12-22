@@ -224,10 +224,13 @@ func (s *Service) planSync(ctx, chainCtx context.Context, player *model.Player, 
 		}
 		switch {
 		case !same && pending:
-			// The id is taken by a token that is not this fish. That is a
-			// contract and a database that do not belong together, and it is
-			// for the operator to sort out: the fish stays as it is.
-			plan.warn("Token #%d already exists on the contract with other genes, so %s cannot be minted there and nothing was changed. The contract and this game's records do not belong together.", fish.ID, fish.Name)
+			// The id is taken by a token that is not this fish: a contract
+			// and a database that do not belong together. Its vouchers have
+			// expired and the id can never be minted on this contract, so
+			// the fish goes back to off-chain instead of staying pending
+			// (and shut out of the market) for good.
+			plan.releases = append(plan.releases, fish.ID)
+			plan.warn("Token #%d already exists on the contract with other genes, so %s cannot be minted there. The contract and this game's records do not belong together.", fish.ID, fish.Name)
 		case !same:
 			plan.warn("Token #%d on the contract carries other genes than %s, so nothing was changed. The contract and this game's records do not belong together.", fish.ID, fish.Name)
 		case owner == wallet:
@@ -503,8 +506,8 @@ func (s *Service) sendFish(w *World, fish *model.Fish, departure syncDeparture, 
 	if err := w.tx.SaveFish(w.ctx, fish); err != nil {
 		return err
 	}
-	w.Log("transfer", fmt.Sprintf("%s left your tank: its NFT (token #%d) now belongs to wallet %s. Bao looks after the fish until that keeper joins the game.",
-		fish.Name, fish.ID, shortWallet(departure.newOwner)), fish, 0, 0)
+	w.Log("transfer", fmt.Sprintf("%s left your tank: its NFT (token #%d) now belongs to wallet %s. The fish waits in %s until that keeper joins the game.",
+		fish.Name, fish.ID, shortWallet(departure.newOwner), custodyName), fish, 0, 0)
 	return nil
 }
 

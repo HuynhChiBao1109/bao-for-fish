@@ -328,8 +328,9 @@ chain: {
   token_id: "12",              // chuỗi số; rỗng khi còn offchain
   contract_address: "0x...",
   chain_id: 80002,
-  mint_tx_hash: "0x...",
-  minted_at: "2026-12-22T10:00:00Z" | null
+  mint_tx_hash: "0x...",       // rỗng nếu server tự thấy token khi đồng bộ mà không được báo giao dịch
+  minted_at: "2026-12-22T10:00:00Z" | null,
+  mint_deadline: "2026-12-22T10:15:00Z" | null   // chỉ có khi pending: hạn của voucher mới nhất
 }
 ```
 
@@ -626,19 +627,21 @@ Các số `uint256` đi dưới dạng **chuỗi thập phân**, vì JavaScript 
 Server không tin lời client. Nó tự hỏi blockchain ba điều, và cả ba phải đúng thì cá mới chuyển sang `minted`:
 
 1. Giao dịch đã vào block và **thành công** (`eth_getTransactionReceipt`, `status = 1`).
-2. Receipt chứa log `FishMinted(to, tokenId, genes)` do **đúng contract của game** phát ra, với `tokenId` là con cá này và `to` là ví của người gọi. Thiếu bước này thì hash của bất kỳ giao dịch thành công nào cũng lọt qua, và database sẽ lưu sai giao dịch mint.
+2. Receipt chứa log `FishMinted(to, tokenId, genes)` do **đúng contract của game** phát ra, với `tokenId` là con cá này, `to` là ví của người gọi và `genes` đúng bằng DNA của con cá trong database. Thiếu bước này thì hash của bất kỳ giao dịch thành công nào cũng lọt qua, và database sẽ lưu sai giao dịch mint. So cả `genes` là để phát hiện trường hợp contract và database không thuộc về nhau (ví dụ database vừa bị reset còn contract thì không): token mang đúng id nhưng là của một con cá khác.
 3. `ownerOf(tokenId)` hiện là ví của người gọi.
 
 Server không kiểm tra giao dịch được gửi tới địa chỉ nào (trường `to` của giao dịch): một relayer trả gas hộ có thể gọi contract gián tiếp, và log ở bước 2 đã đủ chứng minh.
 
-Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khác trong game. Gọi lại `confirm` cho con cá đã `minted` là vô hại: server trả về trạng thái hiện tại.
+Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khác trong game. Gọi lại `confirm` cho con cá đã `minted` là vô hại: server trả về trạng thái hiện tại và không ghi đè hash giao dịch đã lưu.
+
+Receipt có thể chưa tới node mà server đang hỏi, dù ví đã báo giao dịch xong. Vì vậy server tự hỏi lại trong vài giây trước khi trả `TX_NOT_CONFIRMED`, và client thử lại `confirm` thêm vài lần nữa (`confirmWithPatience()` trong [client/src/pages/wallet/mintFlow.ts](client/src/pages/wallet/mintFlow.ts)).
 
 | Mã lỗi | HTTP | Nghĩa |
 | --- | --- | --- |
 | `CHAIN_DISABLED` | 503 | Server chưa cấu hình RPC, địa chỉ contract hoặc khoá minter |
 | `WALLET_REQUIRED` | 403 | Đang là khách. Kết nối ví trước |
 | `NOT_FOUND` | 404 | Không có con cá đó, hoặc không phải của bạn |
-| `FISH_BUSY` | 409 | Cá đang rao bán ở chợ |
+| `FISH_BUSY` | 409 | Xin voucher cho con cá đang rao bán ở chợ. Gỡ tin rao trước |
 | `ALREADY_MINTED` | 409 | Xin voucher cho con cá đã là NFT |
 | `TX_NOT_CONFIRMED` | 409 | Giao dịch chưa vào block. Đợi vài giây rồi gọi lại `confirm` |
 | `TX_FAILED` | 409 | Giao dịch đã vào block nhưng bị contract từ chối (revert). Chờ thêm không giúp gì: bắt đầu lại từ bước xin voucher |
@@ -653,7 +656,9 @@ Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khá
 | Voucher quá hạn | Contract từ chối với lỗi `VoucherExpired` | Xin voucher mới (bước 1) |
 | Ví đang ở mạng khác | Client gọi `wallet_switchEthereumChain` trước khi gửi | `ensureChain()` trong `wallet.ts` |
 | Ví không đủ coin trả gas | Ví báo lỗi trước khi gửi | Nạp coin (faucet trên testnet) |
-| Giao dịch đã gửi nhưng người chơi đóng tab trước bước 3 | Token **đã tồn tại** on-chain, database vẫn `pending` | Lần đồng bộ kế tiếp (Phần 7) thấy token và đánh dấu `minted` |
+| Giao dịch đã gửi nhưng người chơi đóng tab trước bước 3 | Token **đã tồn tại** on-chain, database vẫn `pending` | Trình duyệt nhớ hash giao dịch (`pendingMints.ts`) nên lần sau hộp thoại mint đề nghị xác nhận lại đúng giao dịch đó. Nếu không còn hash (đổi máy, xoá dữ liệu trình duyệt), lần đồng bộ kế tiếp (Phần 7) thấy token và đánh dấu `minted` |
+| Người chơi bấm "Finish minting" cho một con cá thật ra đã mint xong | Một voucher mới chỉ dẫn tới giao dịch bị contract từ chối, vì token đã tồn tại | Trước khi xin voucher cho cá `pending`, client gọi đồng bộ trước (`alreadyMintedOnChain()` trong `mintFlow.ts`). Nếu token đã ở trong ví, cá chuyển thẳng sang `minted` và không có giao dịch nào được gửi |
+| Giao dịch vào block nhưng bị contract từ chối | `confirm` trả `TX_FAILED` | Client bỏ hash đó và lần thử lại bắt đầu từ một voucher mới |
 | Người chơi xin voucher rồi bỏ đi, không gửi giao dịch | Cá kẹt ở `pending`, không rao bán được | Sau khi voucher hết hạn thêm 10 phút dự phòng, lần đồng bộ kế tiếp kiểm tra token không tồn tại on-chain rồi trả cá về `offchain` |
 | Hai người cùng gửi một voucher | Giao dịch đầu thành công; giao dịch sau bị từ chối vì token đã tồn tại. Token vẫn về đúng `voucher.to` | Không cần làm gì |
 
@@ -664,8 +669,8 @@ Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khá
 | Hộp thoại mint ba bước | [client/src/pages/wallet/](client/src/pages/wallet/) |
 | `requestMintVoucher()`, `confirmMint()` | [client/src/api/client.ts](client/src/api/client.ts) |
 | `ensureChain()`, `mintFish()`: gọi contract qua ví | [client/src/chain/wallet.ts](client/src/chain/wallet.ts) |
-| Ký voucher EIP-712 bằng khoá minter | ⟦ref:server-voucher⟧ |
-| Xác minh receipt và `ownerOf` | ⟦ref:server-confirm⟧ |
+| Ký voucher EIP-712 bằng khoá minter | `MintVoucher()` trong [server/internal/service/mint_service.go](server/internal/service/mint_service.go); phép băm và ký nằm ở [server/internal/chain/voucher.go](server/internal/chain/voucher.go) |
+| Xác minh receipt và `ownerOf` | `ConfirmMint()` và `verifyMint()` trong [server/internal/service/mint_service.go](server/internal/service/mint_service.go); đọc receipt và log ở [server/internal/chain/erc721.go](server/internal/chain/erc721.go) |
 | `mintWithVoucher()` | [chain/contracts/BaoFish.sol](chain/contracts/BaoFish.sol) |
 
 ---
@@ -703,19 +708,25 @@ onChain = { tokenOfOwnerByIndex(W, i) | i = 0..n-1 }
      chủ mới = ownerOf(tokenId)
      nếu token không tồn tại                → giữ nguyên, ghi một cảnh báo
      nếu chủ mới vẫn là ví này              → giữ nguyên (ví vừa nhận lại token giữa hai lần đọc)
+     nếu genesOf(tokenId) khác genes của cá → giữ nguyên, ghi một cảnh báo
      nếu chủ mới có tài khoản trong game    → chuyển cá sang bể của họ, ghi nhật ký cho cả hai
      ngược lại                              → cá rời bể, do "nhà giữ hộ" trông cho tới khi chủ mới đăng nhập
 
 3. Với mỗi con cá pending đã quá hạn voucher hơn 10 phút:
      nếu ownerOf(tokenId) nói token không tồn tại → trả về offchain
-     nếu token tồn tại                            → xử lý như bước 1 hoặc bước 2
+     nếu token tồn tại nhưng mang genes khác      → trả về offchain, ghi một cảnh báo
+     nếu token tồn tại và đúng genes              → xử lý như bước 1 hoặc bước 2
 ```
 
 Vài điều thuật toán cố ý làm:
 
 - **Thà bỏ qua còn hơn đoán.** Token lạ, DNA không khớp hay token "biến mất" đều là dấu hiệu môi trường lệch nhau (ví dụ database bị reset trong khi contract vẫn còn, hoặc node local vừa khởi động lại). Server không tự sửa những trường hợp đó; nó báo cảnh báo trong kết quả đồng bộ và để nguyên dữ liệu.
 - **10 phút dự phòng** ở bước 3 là để bù chênh lệch đồng hồ giữa server và blockchain. Nếu trả cá về `offchain` quá sớm, người chơi có thể rao bán nó bằng ngọc trai rồi vẫn kịp dùng voucher cũ để mint.
-- **"Nhà giữ hộ"** là một tài khoản hệ thống. Khi chủ mới kết nối ví, bước 1 thấy token trong ví của họ và chuyển cá từ nhà giữ hộ sang bể của họ.
+- **Luôn so DNA trước khi chuyển cá.** Token chỉ được coi là "con cá này" khi `genesOf(tokenId)` trùng DNA trong database. Nếu không so, một token lạ mang cùng id (ví dụ token do `npm run mint:local` tạo ra) có thể kéo một con cá không liên quan ra khỏi bể của chủ nó.
+- **Cá `pending` gặp token lạ thì được trả về `offchain`.** Id của nó đã bị một token khác chiếm nên nó không bao giờ mint được trên contract này, và voucher của nó cũng đã hết hạn. Để nó kẹt ở `pending` thì người chơi không bao giờ rao bán được nó nữa.
+- **"Nhà giữ hộ"** là một tài khoản hệ thống, tên trong game là "Bao's Holding Tank". Cá ở đó không đói, không ốm và không chết, vì bể của tài khoản hệ thống không được mô phỏng. Khi chủ mới kết nối ví, bước 1 thấy token trong ví của họ và chuyển cá từ nhà giữ hộ sang bể của họ.
+- **Đăng nhập bằng ví cũng chạy thuật toán này**, với giới hạn 3 giây. Nếu RPC chậm hoặc lỗi, server chỉ ghi log và cho đăng nhập bình thường. Cảnh báo chỉ hiện khi người chơi tự bấm nút đồng bộ.
+- **Đọc chain xong mới mở transaction database.** Server không giữ khoá database trong lúc chờ mạng. Vì giữa hai bước có một khoảng thời gian, lúc ghi server kiểm tra lại từng con cá và bỏ qua những gì không còn khớp.
 - Cả lần đồng bộ chạy trong một giới hạn thời gian tổng (20 giây). Hết giờ thì server trả `CHAIN_UNAVAILABLE` và không thay đổi gì.
 
 Vì `tokenId` bằng đúng id của con cá trong database, bước đối chiếu không cần bảng ánh xạ nào.
@@ -731,12 +742,12 @@ Vì `tokenId` bằng đúng id của con cá trong database, bước đối chi�
 ### 7.5 Giới hạn nên biết
 
 - Không tức thời: cần đăng nhập lại hoặc bấm đồng bộ.
-- Mỗi lần đồng bộ tốn ít nhất `n + 1` lệnh RPC cho ví có `n` token (thêm một `genesOf` cho mỗi token mới gặp, một `ownerOf` cho mỗi con cá đã rời ví hoặc đang `pending` quá hạn). Server từ chối liệt kê ví giữ hơn 500 token. Khi quy mô lớn nên chuyển sang indexer (Phần 14).
-- Liệt kê token không phải thao tác nguyên tử: nếu ví nhận hoặc chuyển token đúng lúc đang đọc, server phát hiện danh sách đổi giữa chừng và yêu cầu thử lại.
+- Mỗi lần đồng bộ tốn ít nhất `n + 1` lệnh RPC cho ví có `n` token (thêm một `genesOf` cho mỗi token mới gặp; một `ownerOf` và một `genesOf` cho mỗi con cá đã rời ví hoặc đang `pending` quá hạn). Server từ chối liệt kê ví giữ hơn 500 token (lỗi `TOO_MANY_TOKENS`, HTTP 409). Khi quy mô lớn nên chuyển sang indexer (Phần 14).
+- Liệt kê token không phải thao tác nguyên tử: nếu ví nhận hoặc chuyển token đúng lúc đang đọc, server phát hiện danh sách đổi giữa chừng và tự đọc lại, tối đa ba lần, rồi mới trả `CHAIN_UNAVAILABLE` kèm lời nhắn thử lại.
 - RPC có cân bằng tải đôi khi trả lời từ một block cũ hơn vài giây. Ngay sau khi mint, `ownerOf` có thể chưa thấy token; `confirm` khi đó trả `TX_NOT_CONFIRMED` và client thử lại.
 - Cá về bể qua đồng bộ có thể làm bể vượt sức chứa. Chain quyết định quyền sở hữu nên game không từ chối; game chỉ cảnh báo bể quá tải.
 
-Code: ⟦ref:server-sync⟧.
+Code: `SyncChain()` trong [server/internal/service/chain_sync.go](server/internal/service/chain_sync.go). `planSync()` đọc chain và quyết định cần đổi gì; `applySync()` ghi các thay đổi trong một transaction. Mỗi nhánh của thuật toán có một test trong [server/internal/service/chain_sync_test.go](server/internal/service/chain_sync_test.go).
 
 ---
 
@@ -763,7 +774,9 @@ Tên token có dạng `<tên cá> #<id>`, ví dụ `Bao #12`. `external_url` tr�
 - Bất biến, suy ra từ DNA: Species, Body, Pattern, Fin, Sex, Generation, Genes.
 - Thay đổi theo game: Level, Life stage, Rarity.
 
-Server chỉ trả metadata cho cá đang ở trạng thái `pending` hoặc `minted`. Với id không có trong database, hoặc cá chưa từng được cấp voucher, cả hai endpoint trả `404`: cá off-chain không phải là NFT nên không có metadata NFT.
+Server chỉ trả metadata cho cá đang ở trạng thái `pending` hoặc `minted`. Với id không có trong database, hoặc cá chưa từng được cấp voucher, cả hai endpoint trả `404`: cá off-chain không phải là NFT nên không có metadata NFT. `tokenId` phải là số thập phân không có số 0 đứng đầu.
+
+Hai endpoint này vẫn hoạt động khi minting bị tắt, vì token đã mint không biến mất theo cấu hình của server. Chúng trả kèm `Access-Control-Allow-Origin: *` (ví chạy trong trình duyệt cần đọc được) và `Cache-Control: public, max-age=60`.
 
 Ảnh SVG được vẽ bằng đúng bộ hình dạng mà game dùng ([server/internal/chain/shapes.go](server/internal/chain/shapes.go) là bản Go của [client/src/fish/shapes.ts](client/src/fish/shapes.ts), có test so từng đường nét với client). Ảnh phụ thuộc cả trạng thái game: cá bột vẽ nhỏ hơn cá trưởng thành, nên ảnh thay đổi khi cá lớn.
 
@@ -773,7 +786,7 @@ Lưu ý vận hành:
 - Marketplace cache metadata. Sau khi cá lên level, ảnh và chỉ số trên marketplace chỉ đổi khi cache hết hạn hoặc khi ai đó bấm "refresh metadata".
 - Nếu đổi domain, gọi `setBaseURI()` bằng ví admin. Không cần deploy lại.
 
-Code: ⟦ref:server-metadata⟧.
+Code: `TokenMetadata()` và `TokenImage()` trong [server/internal/service/metadata_service.go](server/internal/service/metadata_service.go); JSON được dựng ở [server/internal/chain/metadata.go](server/internal/chain/metadata.go), ảnh ở [server/internal/chain/svg.go](server/internal/chain/svg.go).
 
 ---
 
@@ -998,7 +1011,7 @@ Test được chia theo đúng các lời hứa của contract:
 | --- | --- | --- |
 | [chain/abi/BaoFish.json](chain/abi/BaoFish.json) | JSON đầy đủ, do `npm run export-abi` sinh ra | Nguồn tham chiếu |
 | `BAO_FISH_ABI` trong [client/src/chain/wallet.ts](client/src/chain/wallet.ts) | Vài dòng chữ dễ đọc, chỉ gồm những hàm client gọi | ethers trong trình duyệt |
-| Phần gọi contract của server | Tự mã hoá đúng những hàm cần đọc | Server Go (Phần 17) |
+| Phần gọi contract của server | Tự mã hoá đúng những hàm cần đọc | [server/internal/chain/erc721.go](server/internal/chain/erc721.go) |
 
 Đổi chữ ký của một hàm trong contract mà quên một trong ba nơi là lỗi tích hợp hay gặp nhất.
 
@@ -1075,14 +1088,14 @@ admin gọi: grantRole(MINTER_ROLE, địaChỉMới)
 | `CHAIN_ID` | `80002` | Mạng mà game dùng |
 | `CHAIN_NAME` | `Polygon Amoy` | Tên hiển thị, và tên khi thêm mạng vào ví |
 | `CHAIN_CURRENCY` | `POL` | Ký hiệu coin trả gas |
-| `CHAIN_EXPLORER_URL` | `https://amoy.polygonscan.com` | Để dựng link tới giao dịch và token |
+| `CHAIN_EXPLORER_URL` | `https://amoy.polygonscan.com` | Để dựng link tới giao dịch và token. Đặt rỗng (`CHAIN_EXPLORER_URL=`) nghĩa là không có explorer, dùng cho chain local |
 | `CHAIN_PUBLIC_RPC` | `https://polygon-amoy.drpc.org` | RPC công khai gửi cho **ví của người chơi** khi thêm mạng |
 | `BLOCKCHAIN_RPC` | rỗng | RPC mà **server** dùng để đọc chain. Có thể là URL kèm API key riêng |
 | `CONTRACT_ADDRESS` | rỗng | Địa chỉ contract `BaoFish` đã deploy |
 | `MINTER_PRIVATE_KEY` | rỗng | Khoá ký voucher. Địa chỉ của nó phải có `MINTER_ROLE` trên contract |
 | `MINT_VOUCHER_TTL` | `15m` | Voucher có hiệu lực bao lâu. Ngắn thì an toàn hơn; quá ngắn thì giao dịch chậm sẽ bị `VoucherExpired` |
 
-Minting chỉ bật khi **cả ba** biến `BLOCKCHAIN_RPC`, `CONTRACT_ADDRESS` và `MINTER_PRIVATE_KEY` có giá trị. Kiểm tra nhanh:
+Minting chỉ bật khi **cả ba** biến `BLOCKCHAIN_RPC`, `CONTRACT_ADDRESS` và `MINTER_PRIVATE_KEY` có giá trị dùng được. Nếu khoá hoặc địa chỉ sai định dạng, server ghi lỗi vào log (không in khoá ra) và chạy với minting tắt. Lúc khởi động server còn kiểm tra ở chế độ nền rằng RPC trả đúng chain id và ví minter có `MINTER_ROLE`; nếu sai nó chỉ cảnh báo trong log, không dừng server. Kiểm tra nhanh:
 
 ```bash
 curl http://localhost:4001/api/v1/chain/config
@@ -1192,6 +1205,8 @@ await fish.tokenURI(1);       // 'http://localhost:4001/api/v1/metadata/fish/1'
 Thay số `1` bằng id con cá bạn vừa mint (id hiện trên trang Wallet). Gõ `.exit` để thoát. Mở URL của `tokenURI` trong trình duyệt để xem JSON metadata.
 
 Chưa muốn đụng tới game? `npm run mint:local` trong `chain/` chạy trọn luồng voucher chỉ với contract: tài khoản #1 ký voucher, tài khoản #2 gửi giao dịch, rồi script đọc lại chủ sở hữu và DNA từ chain.
+
+Muốn máy tự chạy trọn cả luồng qua API thật (đăng nhập bằng ví, mint, xác nhận, metadata, chuyển token, đồng bộ)? Dùng `npm run e2e:local` trong `chain/`. Script cần một API riêng với database trống và một contract mới; chạy lần đầu khi chưa có API đó, nó deploy contract và in ra đúng các biến môi trường cần dùng. Chi tiết nằm ở đầu file [chain/scripts/e2e-local.ts](chain/scripts/e2e-local.ts).
 
 **Thử luồng đồng bộ**: trong MetaMask, gửi (Send) NFT đó sang tài khoản test #3. Quay lại game, vào Wallet, bấm **Check on-chain ownership**. Con cá rời bể của bạn.
 
@@ -1394,4 +1409,119 @@ Cùng code, cùng lệnh. Chỉ khác RPC, chain id, và coin là thật. Xem ch
 
 ---
 
-⟦section-17⟧
+## 17. Bản đồ code
+
+Phần này là mục lục ngược: từ khái niệm tìm ra file. Mọi đường dẫn tính từ gốc repo.
+
+### 17.1 Nên đọc theo thứ tự nào
+
+Nếu chỉ có một giờ, đọc sáu file sau theo đúng thứ tự. Mỗi file dựa trên file trước nó.
+
+1. [chain/contracts/BaoFish.sol](chain/contracts/BaoFish.sol): toàn bộ luật on-chain trong 160 dòng. Phần 9 giải thích từng khối.
+2. [chain/test/BaoFish.ts](chain/test/BaoFish.ts): mỗi luật của contract có một test. Chỉ cần đọc tên các test là biết contract cam kết điều gì.
+3. [server/internal/chain/voucher.go](server/internal/chain/voucher.go): server băm và ký voucher (mục 6.3).
+4. [server/internal/service/mint_service.go](server/internal/service/mint_service.go): điều kiện cấp voucher và ba phép kiểm tra khi xác nhận (mục 6.5).
+5. [client/src/chain/wallet.ts](client/src/chain/wallet.ts): mọi lời gọi tới ví của người chơi nằm trong một file này.
+6. [client/src/pages/wallet/mintFlow.ts](client/src/pages/wallet/mintFlow.ts): ba bước mint nhìn từ phía người chơi.
+
+### 17.2 `chain/`: contract và công cụ (Solidity, Hardhat, TypeScript)
+
+| File | Vai trò | Đọc thêm |
+| --- | --- | --- |
+| [chain/contracts/BaoFish.sol](chain/contracts/BaoFish.sol) | Contract ERC-721 duy nhất của dự án | Phần 9 |
+| [chain/test/BaoFish.ts](chain/test/BaoFish.ts) | Test hành vi: mint bằng voucher, phân quyền, chuyển nhượng, `tokenURI` | Mục 9.9 |
+| [chain/test/VoucherVector.ts](chain/test/VoucherVector.ts) | Kiểm tra contract tính ra đúng các con số trong bộ số mẫu | Mục 6.3 |
+| [chain/fixtures/voucher-vector.json](chain/fixtures/voucher-vector.json) | Bộ số mẫu EIP-712 dùng chung cho contract và server | Mục 6.3 |
+| [chain/lib/voucher.ts](chain/lib/voucher.ts) | Bản TypeScript của phép ký voucher (`signMintVoucher()`), dùng trong test và script | Mục 6.2 |
+| [chain/scripts/deploy.ts](chain/scripts/deploy.ts) | Deploy contract, cấp role, ghi địa chỉ vào `chain/deployments/` | Mục 12.1, 12.2 |
+| [chain/scripts/mint-local.ts](chain/scripts/mint-local.ts) | Mint thử một token trên mạng local, không cần server | Mục 12.1 |
+| [chain/scripts/e2e-local.ts](chain/scripts/e2e-local.ts) | Chạy trọn luồng qua API thật trên node local: đăng nhập, mint, xác nhận, metadata, chuyển token, đồng bộ | Mục 12.1 |
+| [chain/scripts/export-abi.ts](chain/scripts/export-abi.ts) | Xuất ABI ra [chain/abi/BaoFish.json](chain/abi/BaoFish.json) | Mục 9.9 |
+| [chain/scripts/voucher-vector.ts](chain/scripts/voucher-vector.ts) | Sinh lại bộ số mẫu khi đổi cấu trúc voucher | Mục 6.3 |
+| [chain/hardhat.config.ts](chain/hardhat.config.ts) | Phiên bản Solidity và danh sách mạng (`localhost`, `amoy`) | Mục 11.2 |
+
+### 17.3 `server/`: API (Go)
+
+Đăng nhập bằng ví:
+
+| File | Vai trò |
+| --- | --- |
+| [server/internal/auth/wallet.go](server/internal/auth/wallet.go) | Nonce, thông điệp đăng nhập, kiểm tra chữ ký `personal_sign` |
+| [server/internal/auth/token.go](server/internal/auth/token.go) | Ký và đọc JWT |
+| [server/internal/service/auth_service.go](server/internal/service/auth_service.go) | Luồng đăng nhập, nâng cấp khách thành tài khoản ví, `ChainConfig()` cho `GET /chain/config` |
+| [server/internal/middleware/auth.go](server/internal/middleware/auth.go) | Đọc JWT; `RequireWalletKeeper()` chặn khách ở các endpoint chain |
+
+Gói [server/internal/chain/](server/internal/chain/) chứa mọi thứ biết về blockchain. Nó không đụng tới database và không biết luật chơi, nên test được một mình:
+
+| File | Vai trò | Đọc thêm |
+| --- | --- | --- |
+| [server/internal/chain/voucher.go](server/internal/chain/voucher.go) | Băm EIP-712 và ký voucher. `Signer` giữ khoá minter và không bao giờ in nó ra | Mục 6.2, 6.3 |
+| [server/internal/chain/rpc.go](server/internal/chain/rpc.go) | Client JSON-RPC tối giản: giới hạn thời gian và kích thước phản hồi | Mục 2.6 |
+| [server/internal/chain/erc721.go](server/internal/chain/erc721.go) | Các lời gọi chỉ đọc tới contract (`ownerOf`, `balanceOf`, `tokenOfOwnerByIndex`, `genesOf`), đọc receipt và log `FishMinted` | Mục 6.5, 7.3 |
+| [server/internal/chain/metadata.go](server/internal/chain/metadata.go) | Dựng JSON metadata của token | Phần 8 |
+| [server/internal/chain/svg.go](server/internal/chain/svg.go), [shapes.go](server/internal/chain/shapes.go) | Vẽ ảnh SVG của cá từ cùng bộ hình dạng với client | Phần 8 |
+| [server/internal/chain/chain.go](server/internal/chain/chain.go) | Kiểm tra và chuẩn hoá địa chỉ, hash giao dịch, DNA | |
+| [server/internal/chain/testdata/](server/internal/chain/testdata/) | Bản sao bộ số mẫu của contract và ảnh mẫu để so | Mục 6.3 |
+
+Phần nối gói đó vào trò chơi:
+
+| File | Vai trò | Đọc thêm |
+| --- | --- | --- |
+| [server/internal/service/mint_service.go](server/internal/service/mint_service.go) | `MintVoucher()`: điều kiện cấp voucher. `ConfirmMint()`, `verifyMint()`: ba phép kiểm tra trước khi công nhận một lần mint | Mục 6.5 |
+| [server/internal/service/chain_sync.go](server/internal/service/chain_sync.go) | `SyncChain()`: đối chiếu bể cá với ví; chuyển cá giữa hai người chơi hoặc vào nhà giữ hộ | Phần 7 |
+| [server/internal/service/metadata_service.go](server/internal/service/metadata_service.go) | `TokenMetadata()`, `TokenImage()`: lấy con cá từ database rồi nhờ gói chain dựng JSON và ảnh | Phần 8 |
+| [server/internal/service/chain.go](server/internal/service/chain.go) | Hai interface `VoucherSigner` và `ChainReader` (nhờ đó test thay được blockchain bằng bản giả), các giới hạn thời gian, tài khoản nhà giữ hộ, `CheckChainSetup()` | Mục 7.3, 11.1 |
+| [server/internal/handler/chain_handler.go](server/internal/handler/chain_handler.go) | Năm handler HTTP của phần chain | Mục 6.5, Phần 7, 8 |
+| [server/internal/routes/routes.go](server/internal/routes/routes.go) | `registerChainRoutes()`: gắn đường dẫn và middleware | |
+| [server/cmd/server/main.go](server/cmd/server/main.go) | `connectChain()` tạo signer và reader lúc khởi động; `checkChain()` kiểm tra RPC và role ở chế độ nền | Mục 11.1 |
+| [server/internal/chain/chaintest/chaintest.go](server/internal/chain/chaintest/chaintest.go) | Contract giả chạy trong bộ nhớ, dùng cho test của service và route | |
+| [server/internal/service/achievements.go](server/internal/service/achievements.go) | `RecordMint()`: thành tựu lần mint đầu tiên | |
+| [server/internal/service/market_service.go](server/internal/service/market_service.go) | Từ chối rao bán cá `pending` hoặc `minted` (`FISH_ON_CHAIN`) | Mục 4.4 |
+| [server/internal/model/fish.go](server/internal/model/fish.go) | Các cột on-chain của con cá: trạng thái, token id, contract, chain id, hash giao dịch mint, hạn voucher | Mục 4.4 |
+| [server/internal/apperror/errors.go](server/internal/apperror/errors.go) | Bảng mã lỗi và HTTP status | Mục 6.5 |
+| [server/config/config.go](server/config/config.go) | Đọc biến môi trường; `ChainSetting` | Mục 11.1 |
+
+### 17.4 `client/`: giao diện (React, TypeScript)
+
+| File | Vai trò | Đọc thêm |
+| --- | --- | --- |
+| [client/src/chain/wallet.ts](client/src/chain/wallet.ts) | Nơi duy nhất nói chuyện với ví: kết nối, ký thông điệp, đổi mạng, gọi `mintWithVoucher`, đổi lỗi của ví thành câu dễ hiểu. Thư viện `ethers` chỉ được tải khi người chơi dùng tới ví | Phần 5, 6 |
+| [client/src/state/store.ts](client/src/state/store.ts) | `signInWithWallet()`; đọc `GET /chain/config` lúc khởi động | Mục 5.2 |
+| [client/src/api/client.ts](client/src/api/client.ts), [types.ts](client/src/api/types.ts) | Các lời gọi API và kiểu dữ liệu: `requestMintVoucher()`, `confirmMint()`, `syncChain()`, `FishChain`, `ChainConfig` | Mục 6.5 |
+| [client/src/pages/wallet/WalletPage.tsx](client/src/pages/wallet/WalletPage.tsx) | Trang Wallet: kết nối, danh sách cá on-chain, nút đồng bộ | |
+| [client/src/pages/wallet/ConnectionPanel.tsx](client/src/pages/wallet/ConnectionPanel.tsx) | Trạng thái ví và mạng, nút đổi mạng | Mục 2.7 |
+| [client/src/pages/wallet/MintDialog.tsx](client/src/pages/wallet/MintDialog.tsx) | Hộp thoại mint ba bước | Mục 6.4 |
+| [client/src/pages/wallet/mintFlow.ts](client/src/pages/wallet/mintFlow.ts) | Máy trạng thái của ba bước, chạy tiếp được khi hộp thoại đã đóng; tự thử lại khi server báo `TX_NOT_CONFIRMED` | Mục 6.4, 6.6 |
+| [client/src/pages/wallet/pendingMints.ts](client/src/pages/wallet/pendingMints.ts) | Nhớ hash giao dịch đã gửi (trong `localStorage`) để xác nhận lại sau khi tải lại trang | Mục 6.6 |
+| [client/src/pages/wallet/useWalletNetwork.ts](client/src/pages/wallet/useWalletNetwork.ts) | Theo dõi tài khoản và mạng đang chọn trong ví | |
+| [client/src/pages/wallet/HowItWorks.tsx](client/src/pages/wallet/HowItWorks.tsx) | Đoạn giải thích ngắn cho người chơi | |
+| [client/src/pages/fish/OwnershipPanel.tsx](client/src/pages/fish/OwnershipPanel.tsx) | Trạng thái on-chain trong hồ sơ từng con cá, link tới explorer | Mục 4.4 |
+| [client/src/pages/market/marketRules.ts](client/src/pages/market/marketRules.ts) | Lý do một con cá không rao bán được, trong đó có "đã on-chain" | Mục 4.4 |
+| [client/src/fish/shapes.ts](client/src/fish/shapes.ts) | Bộ hình dạng cá. Server có bản Go tương ứng để vẽ ảnh NFT | Phần 8 |
+
+### 17.5 Một lần mint đi qua những file nào
+
+| Bước | Client | Server | Contract |
+| --- | --- | --- | --- |
+| Người chơi bấm Mint | `MintDialog.tsx` gọi `start()` trong `mintFlow.ts` | | |
+| 1. Xin voucher | `requestMintVoucher()` trong `api/client.ts` | `MintVoucher()` trong `service/mint_service.go`, ký bằng `chain/voucher.go` | |
+| 2. Gửi giao dịch | `ensureChain()` rồi `mintFish()` trong `chain/wallet.ts` | | `mintWithVoucher()` kiểm tra hạn, chữ ký và role, rồi mint |
+| 3. Xác nhận | `confirmMint()` trong `api/client.ts` | `ConfirmMint()` trong `service/mint_service.go`, đọc chain qua `chain/erc721.go` | Server đọc receipt và `ownerOf()` |
+| Về sau: đồng bộ | `syncChain()` từ `WalletPage.tsx` | `SyncChain()` trong `service/chain_sync.go` | Server đọc `balanceOf()`, `tokenOfOwnerByIndex()`, `ownerOf()`, `genesOf()` |
+| Ví hoặc marketplace hiển thị NFT | | `TokenMetadata()`, `TokenImage()` trong `service/metadata_service.go` | `tokenURI()` trả về URL của server |
+
+### 17.6 Lệnh kiểm tra từng phần
+
+```bash
+# Contract: biên dịch và chạy toàn bộ test
+cd chain && npm test
+
+# Server: toàn bộ test, trong đó gói chain đối chiếu với bộ số mẫu của contract
+cd server && go test ./...
+
+# Client: kiểm tra kiểu và lint
+cd client && npx tsc -b && npm run lint
+
+# Cả ba phần cùng lúc, trên node local (cần một API riêng, xem mục 12.1)
+cd chain && npm run e2e:local
+```

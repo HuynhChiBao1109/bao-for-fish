@@ -95,8 +95,11 @@ export type FishChain = {
   token_id: string;
   contract_address: string;
   chain_id: number;
+  /** "" also for a minted fish the server found by reading the chain, without being told the transaction. */
   mint_tx_hash: string;
   minted_at: string | null;
+  /** While pending: when the latest mint voucher stops working. Null otherwise. */
+  mint_deadline: string | null;
 };
 
 export type Fish = {

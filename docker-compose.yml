@@ -45,11 +45,14 @@ services:
       CHAIN_ID: ${CHAIN_ID:-80002}
       CHAIN_NAME: ${CHAIN_NAME:-Polygon Amoy}
       CHAIN_CURRENCY: ${CHAIN_CURRENCY:-POL}
-      CHAIN_EXPLORER_URL: ${CHAIN_EXPLORER_URL:-https://amoy.polygonscan.com}
+      # No colon in the next default: an explorer URL that is set but empty
+      # means "this chain has no explorer" and must reach the server as empty.
+      CHAIN_EXPLORER_URL: ${CHAIN_EXPLORER_URL-https://amoy.polygonscan.com}
       CHAIN_PUBLIC_RPC: ${CHAIN_PUBLIC_RPC:-https://polygon-amoy.drpc.org}
       BLOCKCHAIN_RPC: ${BLOCKCHAIN_RPC:-}
       CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
       MINTER_PRIVATE_KEY: ${MINTER_PRIVATE_KEY:-}
+      MINT_VOUCHER_TTL: ${MINT_VOUCHER_TTL:-15m}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
     ports:

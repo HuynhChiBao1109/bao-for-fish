@@ -190,7 +190,7 @@ func (s *Service) verifyMint(ctx context.Context, wallet common.Address, fish *m
 	}
 	if !receipt.Success {
 		return apperror.Withf(apperror.ErrTxFailed,
-			"The transaction was mined, but the contract refused it, so %s was not minted. Start the mint again to get a fresh permit.", fish.Name)
+			"The transaction was mined, but the contract refused it, so it did not mint %s. Start the mint again to get a fresh permit; if an earlier attempt already went through, check on-chain ownership instead.", fish.Name)
 	}
 
 	token := tokenOf(fish)

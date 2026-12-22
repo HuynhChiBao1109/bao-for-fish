@@ -299,7 +299,7 @@ func TestSyncCustody(t *testing.T) {
 	if held.OwnerID != custodian.ID || held.ChainStatus != game.ChainMinted || held.Location != sim.LocationTank {
 		t.Fatalf("fish in custody = owner %d, status %s, location %s", held.OwnerID, held.ChainStatus, held.Location)
 	}
-	if entries := h.journal(an, "transfer"); len(entries) != 1 || !strings.Contains(entries[0], "Bao looks after the fish") || !strings.Contains(entries[0], "0x0000…c0de") {
+	if entries := h.journal(an, "transfer"); len(entries) != 1 || !strings.Contains(entries[0], "waits in Bao's Holding Tank") || !strings.Contains(entries[0], "0x0000…c0de") {
 		t.Fatalf("sender's logbook = %v", entries)
 	}
 
@@ -558,26 +558,39 @@ func TestSyncAPendingFishWhoseTokenIsAlreadyElsewhere(t *testing.T) {
 }
 
 // The contract already has a token with the fish's id from another database
-// (locally: `npm run mint:local` minted token #1). The game does not guess.
-func TestSyncLeavesAPendingFishWhoseTokenIdIsTaken(t *testing.T) {
+// (locally: `npm run mint:local` minted token #1). The fish is not that
+// token, so it is neither minted nor moved; but it can never be minted on
+// this contract either, so once its vouchers are out of date it is released
+// rather than left pending for good.
+func TestSyncReleasesAPendingFishWhoseTokenIdIsTaken(t *testing.T) {
 	h := newChainHarness(t)
 	an := h.keeper(walletAn)
 	pip := h.fish(an, "Pip")
 	h.voucher(an, pip.ID)
 	h.contract.Mint(walletNew, uint64(pip.ID), big.NewInt(12345))
-	h.clock.Advance(time.Hour)
-	before := h.row(pip.ID)
 
-	result := h.sync(an)
+	// While a voucher may still be used, nothing is touched.
+	before := h.row(pip.ID)
+	h.sync(an)
 	h.unchanged(before)
+
+	h.clock.Advance(time.Hour)
+	result := h.sync(an)
+	row := h.row(pip.ID)
+	if row.OwnerID != before.OwnerID || row.ChainStatus != game.ChainOffchain || row.ChainTokenID != "" || row.MintDeadline != nil {
+		t.Fatalf("fish after the check = %+v, want it off-chain and still An's", row)
+	}
 	if !anyContains(result.Outcome.Warnings, "already exists on the contract with other genes") {
 		t.Fatalf("warnings = %v", result.Outcome.Warnings)
 	}
-	if want := "Nothing was changed, but some fish and tokens could not be matched."; result.Outcome.Message != want {
+	if want := "On-chain check: Pip is off-chain again."; result.Outcome.Message != want {
 		t.Fatalf("message = %q, want %q", result.Outcome.Message, want)
 	}
 	if h.custodian() != nil || h.stats(an).FishMinted != 0 {
 		t.Fatal("a foreign token moved or counted the fish")
+	}
+	if _, err := h.svc.CreateListing(h.ctx, an, pip.ID, 100); err != nil {
+		t.Fatalf("list the released fish: %v", err)
 	}
 }
 

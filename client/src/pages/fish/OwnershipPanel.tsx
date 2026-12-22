@@ -34,12 +34,15 @@ export default function OwnershipPanel({ fish }: { fish: Fish }) {
               <Explorer href={chain ? explorerAddressUrl(chain, contract_address) : ""}>{shortAddress(contract_address)}</Explorer>
             </dd>
           </div>
-          <div>
-            <dt>Mint transaction</dt>
-            <dd className="num" title={mint_tx_hash}>
-              <Explorer href={chain ? explorerTxUrl(chain, mint_tx_hash) : ""}>{shortAddress(mint_tx_hash)}</Explorer>
-            </dd>
-          </div>
+          {/* A mint the game learned about from the chain itself has no recorded transaction. */}
+          {mint_tx_hash && (
+            <div>
+              <dt>Mint transaction</dt>
+              <dd className="num" title={mint_tx_hash}>
+                <Explorer href={chain ? explorerTxUrl(chain, mint_tx_hash) : ""}>{shortAddress(mint_tx_hash)}</Explorer>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Network</dt>
             <dd className="num">{chain && chain.chain_id === chain_id ? chain.chain_name : `Chain ${chain_id}`}</dd>

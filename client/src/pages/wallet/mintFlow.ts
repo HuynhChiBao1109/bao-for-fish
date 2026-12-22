@@ -120,6 +120,25 @@ function isDeadTransaction(failure: unknown): boolean {
   return failure instanceof ApiError && (failure.code === "TX_FAILED" || failure.code === "MINT_MISMATCH");
 }
 
+/**
+ * A fish that is "Mint pending" may already be minted: the transaction went
+ * through in another browser, or before this one lost its notes. A second
+ * voucher would only buy a transaction the contract refuses, so ask the chain
+ * first. Any trouble here is not an answer; the mint then goes on as usual.
+ */
+async function alreadyMintedOnChain(fishId: number): Promise<boolean> {
+  const game = useGame.getState();
+  const fish = game.snapshot?.fish.find((entry) => entry.id === fishId);
+  if (fish?.chain.status !== "pending") return false;
+  try {
+    const { snapshot } = await api.syncChain();
+    game.applySnapshot(snapshot);
+    return snapshot.fish.find((entry) => entry.id === fishId)?.chain.status === "minted";
+  } catch {
+    return false;
+  }
+}
+
 export const useMintFlow = create<MintFlowStore>((set, get) => ({
   flows: {},
 
@@ -161,6 +180,11 @@ async function run(fishId: number, from: MintStep, resumeTx?: string) {
 
   if (step === 1) {
     patch({ phase: "voucher", failedStep: null, error: "", rejected: false, txHash: "", tokenId: "", voucher: null, resumed: false });
+    if (await alreadyMintedOnChain(fishId)) {
+      clearPendingTx(fishId);
+      patch({ phase: "done" });
+      return;
+    }
     try {
       voucher = await api.requestMintVoucher(fishId);
     } catch (failure) {

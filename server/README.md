@@ -38,15 +38,16 @@ Tests run on pure-Go in-memory SQLite with a fake clock, so they need neither CG
 | `CHAIN_ID` | `80002` | Chain fish are minted on |
 | `CHAIN_NAME` | `Polygon Amoy` | Shown to the client |
 | `CHAIN_CURRENCY` | `POL` | Shown to the client |
-| `CHAIN_EXPLORER_URL` | `https://amoy.polygonscan.com` | Shown to the client |
+| `CHAIN_EXPLORER_URL` | `https://amoy.polygonscan.com` | Shown to the client, which builds links to transactions and tokens from it. Set but empty (`CHAIN_EXPLORER_URL=`) means the chain has no explorer, as a local node does |
 | `CHAIN_PUBLIC_RPC` | `https://polygon-amoy.drpc.org` | RPC URL the client adds to a wallet |
 | `BLOCKCHAIN_RPC` | empty | RPC URL the server itself uses |
 | `CONTRACT_ADDRESS` | empty | The fish NFT contract |
-| `MINTER_PRIVATE_KEY` | empty | Key that signs mint vouchers. Never commit it |
+| `MINTER_PRIVATE_KEY` | empty | Key that signs mint vouchers. Its address needs `MINTER_ROLE` on the contract. Never commit it |
+| `MINT_VOUCHER_TTL` | `15m` | How long a mint voucher can be used. Kept between 1 minute and 1 hour; anything unreadable means the default |
 | `AUTO_MIGRATE` | `true` | Create and upgrade the schema at startup |
 | `SEED_DEMO_DATA` | `true` | New keepers get the demo cast and a week of history instead of the plain starter |
 
-Minting is enabled (`GET /chain/config` answers `enabled: true`) only when `BLOCKCHAIN_RPC`, `CONTRACT_ADDRESS` and `MINTER_PRIVATE_KEY` are all set.
+Minting is enabled (`GET /chain/config` answers `enabled: true`) only when `BLOCKCHAIN_RPC`, `CONTRACT_ADDRESS` and `MINTER_PRIVATE_KEY` are all set and usable. A key or an address that cannot be read is logged as an error (never with the key) and the server runs with minting off. When minting is on, the server asks the node once at startup, in the background, whether it serves `CHAIN_ID` and whether the minter key holds `MINTER_ROLE`; a wrong answer or an unreachable node is logged as a warning and never stops the server.
 
 CORS allows the methods `GET, POST, PATCH, DELETE, OPTIONS` and the headers `Authorization, Content-Type` for the origins in `FRONTEND_URL`.
 
@@ -59,7 +60,7 @@ Every answer is an envelope. Field names are snake_case, times are RFC 3339 in U
 { "success": false, "error": { "code": "TANK_FULL", "message": "The display tank is full (8 of 8 fish). ...", "details": null } }
 ```
 
-A mutation answers `{ "snapshot": GameSnapshot, "outcome": ActionOutcome }`: the keeper's whole world after the action, and what the action did (`message`, `xp_gain`, `pearls_delta`, `warnings`, `unlocked_achievements` as titles, `leveled_up`, `fish_id`, `egg_id`).
+A mutation answers `{ "snapshot": GameSnapshot, "outcome": ActionOutcome }`: the keeper's whole world after the action, and what the action did (`message`, `xp_gain`, `pearls_delta`, `warnings`, `unlocked_achievements` as titles, `level_up`, `fish_id`, `egg_id`).
 
 | Code | Status | When |
 | --- | --- | --- |
@@ -71,6 +72,12 @@ A mutation answers `{ "snapshot": GameSnapshot, "outcome": ActionOutcome }`: the
 | `PRICE_OUT_OF_RANGE` | 400 | Listing price outside 10–5000 pearls |
 | `NOT_FOUND` | 404 | No such thing, or it belongs to someone else; also unknown routes and methods |
 | `INSUFFICIENT_PEARLS`, `OUT_OF_STOCK`, `TANK_FULL`, `QUARANTINE_FULL`, `HATCHERY_FULL`, `FISH_NOT_SICK`, `MEDICINE_MISMATCH`, `FISH_BUSY`, `NOTHING_TO_FEED`, `WATER_CHANGE_TOO_SOON`, `FILTER_ALREADY_CLEAN`, `ITEM_ALREADY_OWNED`, `ITEM_LOCKED`, `EGG_NOT_READY`, `CANNOT_BREED`, `LISTING_CLOSED`, `OWN_LISTING`, `FISH_ON_CHAIN`, `LAST_FISH`, `NOTHING_TO_CLAIM` | 409 | The game refuses the action; the message says why and what to do |
+| `ALREADY_MINTED` | 409 | A mint voucher was asked for a fish that is already an NFT |
+| `TX_NOT_CONFIRMED` | 409 | The mint transaction is not in a block yet. Ask again in a few seconds |
+| `TX_FAILED` | 409 | The mint transaction was mined and refused by the contract. Start again from a new voucher |
+| `MINT_MISMATCH` | 409 | That transaction did not mint this fish to the keeper's wallet |
+| `TOO_MANY_TOKENS` | 409 | The wallet holds more than 500 fish NFTs, more than one ownership check reads |
+| `CHAIN_UNAVAILABLE` | 502 | The blockchain node did not answer, or not in time. Nothing was changed |
 | `CHAIN_DISABLED` | 503 | Minting is switched off on this server |
 | `DATABASE_UNAVAILABLE` | 503 | `/health` cannot reach the database |
 | `INTERNAL_ERROR` | 500 | Anything unexpected; the cause is logged, not returned |
@@ -81,7 +88,7 @@ A mutation answers `{ "snapshot": GameSnapshot, "outcome": ActionOutcome }`: the
 
 Sessions are JWTs (HS256, signed with `JWT_SECRET`) sent as `Authorization: Bearer <token>`. The subject is the keeper's id.
 
-1. **Guest.** `POST /auth/guest` creates a keeper with a starter world and answers `201` with `{ token, expires_at, created: true, snapshot }`. The session lasts 30 days. A guest can play everything except the blockchain features.
+1. **Guest.** `POST /auth/guest` creates a keeper with a starter world and answers `201` with `{ token, expires_at, created: true, snapshot }`. The session lasts 30 days. A guest can play everything except the blockchain features, which answer `WALLET_REQUIRED`.
 2. **Challenge.** `POST /auth/nonce` with `{ "wallet_address": "0x…" }` answers `{ wallet_address, nonce, message, expires_at }`. The nonce is single-use and lives for 5 minutes; asking again replaces it.
 3. **Verify.** The wallet signs `message` with `personal_sign` (EIP-191) and the client sends `POST /auth/verify` with `{ "wallet_address": "0x…", "signature": "0x…" }`. Then, in this order:
    - a keeper already has this wallet: that keeper is signed in (`created: false`);
@@ -104,6 +111,8 @@ Issued At: 2026-03-02T09:00:00Z
 
 `URI` is the request's `Origin` when it is one of the allowed origins, otherwise the first origin in `FRONTEND_URL`. A wrong signature answers `INVALID_SIGNATURE` and leaves the nonce usable; a nonce is consumed by the sign-in that succeeds. The recovery byte may be 27/28 or 0/1.
 
+When minting is on, a wallet sign-in also runs the on-chain ownership check (see "Blockchain"), so the snapshot it answers with already holds the fish the wallet received. The check gets 3 seconds; when the node is slow or down the sign-in succeeds without it.
+
 ## Endpoints
 
 Public:
@@ -116,6 +125,8 @@ Public:
 | `POST` | `/auth/guest` | Start a guest session |
 | `POST` | `/auth/nonce` | Get the message a wallet has to sign |
 | `POST` | `/auth/verify` | Sign in with the signature |
+| `GET` | `/metadata/fish/:tokenId` | ERC-721 metadata of a minted or pending fish, as bare JSON without the envelope |
+| `GET` | `/metadata/fish/:tokenId/image.svg` | The token's picture (`image/svg+xml`) |
 
 With a session:
 
@@ -148,7 +159,15 @@ With a session:
 | `GET` | `/achievements` | | Every achievement with progress |
 | `GET` | `/stats` | | Lifetime numbers |
 
-Not served by this part of the server yet: `POST /fish/:id/mint/voucher`, `POST /fish/:id/mint/confirm`, `POST /chain/sync` and `GET /metadata/fish/:tokenId`. See "Blockchain hooks" below.
+With the session of a wallet keeper (a guest gets `WALLET_REQUIRED`, a server without minting `CHAIN_DISABLED`):
+
+| Method | Path | Body | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/fish/:id/mint/voucher` | | A signed permission to mint this fish to the keeper's wallet |
+| `POST` | `/fish/:id/mint/confirm` | `tx_hash` | Verify the mint transaction on-chain and mark the fish minted |
+| `POST` | `/chain/sync` | | Bring the keeper's fish in line with the tokens the wallet holds |
+
+See "Blockchain" below.
 
 ## Game rules
 
@@ -329,23 +348,52 @@ A database made by the first version of the game is upgraded in place at startup
 
 Each keeper is upgraded once (`players.world_version`); restarting changes nothing.
 
-## Blockchain hooks
+## Blockchain
 
-`GET /chain/config` is served, `fish.chain` is stored and returned (default `offchain`), and a fish that is `pending` or `minted` cannot be listed for pearls. The four minting routes are left for the blockchain work, with these hooks:
+The game runs off-chain. A wallet keeper can mint a fish as an ERC-721 token on the `BaoFish` contract (`../chain`); the token id is the fish id and the token carries the fish's genes. [BLOCKCHAIN_SPEC.md](../BLOCKCHAIN_SPEC.md) explains the design; this is what the server does.
 
-| Hook | Where | Use |
-| --- | --- | --- |
-| `registerChainRoutes(public, keeper, h)` | `internal/routes/routes.go` | Register the routes; `keeper` already requires a session |
-| `middleware.RequireWalletKeeper()` | `internal/middleware/auth.go` | Turns guests away with `WALLET_REQUIRED` |
-| `middleware.Player(c)`, `middleware.PlayerID(c)` | `internal/middleware/auth.go` | The signed-in keeper |
-| `handler.Service()` | `internal/handler/handler.go` | The game service |
-| `Service.Mutate`, `Service.View` | `internal/service/world.go` | Run an action or a read inside the keeper's transaction |
-| `World.RequireWallet()` | `internal/service/world.go` | `WALLET_REQUIRED` for a guest, inside an action |
-| `World.RecordMint(fish)` | `internal/service/achievements.go` | Counts the mint and writes the logbook entry; the "On the Record" achievement is paid when the action ends |
-| `Service.ChainConfig()`, `Service.ChainEnabled()` | `internal/service/auth_service.go` | Chain settings as the client sees them, and whether minting is on |
-| `Service.Repository()` | `internal/service/service.go` | Data access outside an action |
-| `apperror.ErrChainDisabled`, `apperror.ErrWalletRequired`, `apperror.ErrFishOnChain` | `internal/apperror/errors.go` | The contract's error codes |
-| `config.ChainSetting`, `cfg.App.PublicAPIURL` | `config/config.go` | Chain id, RPC, contract, minter key, public URL |
+One rule holds in all of it: **the chain is never asked anything inside a database transaction.** Every flow reads the chain first, then opens one transaction and checks the fish again before it writes.
+
+### Minting
+
+1. `POST /fish/:id/mint/voucher` answers `{ voucher: { to, token_id, genes, deadline }, signature, contract_address, chain_id }`: an EIP-712 `MintVoucher` signed with the minter key. `to` is the keeper's wallet in lower case; the three numbers are decimal strings. The fish must be the keeper's, not listed (`FISH_BUSY`) and not minted (`ALREADY_MINTED`). It becomes `pending`, and `fish.chain.mint_deadline` says when the voucher expires. Asking again signs a fresh voucher; the stored deadline only moves forward. The response is sent with `Cache-Control: no-store`.
+2. The keeper's wallet calls `mintWithVoucher(voucher, signature)` on the contract.
+3. `POST /fish/:id/mint/confirm` with `{ "tx_hash": "0x…" }` checks the chain: the transaction is in a block and succeeded (otherwise `TX_NOT_CONFIRMED` after a wait of up to 4 seconds, or `TX_FAILED`); its receipt holds a `FishMinted` event of the game's contract for this token, to the keeper's wallet, with the fish's genes (otherwise `MINT_MISMATCH`); and `ownerOf` names the keeper's wallet (`MINT_MISMATCH`, or `TX_NOT_CONFIRMED` when the node does not know the token yet). Then the fish is `minted` and the mint is counted, written to the logbook and paid with "On the Record". The chain reads take at most 10 seconds (`CHAIN_UNAVAILABLE`).
+
+When all checks pass the chain wins, whatever the database said. Confirming a fish that is already minted answers its current state and never replaces the stored transaction hash.
+
+### Ownership check
+
+`POST /chain/sync`, and every wallet sign-in, reads the tokens the keeper's wallet holds and brings the database in line:
+
+- a token in the wallet whose fish is not recorded as minted: the fish is marked minted (a mint the game was never told about; `mint_tx_hash` stays empty);
+- a token in the wallet whose fish is in another keeper's tank: the fish moves to this keeper's display tank, with a bond of 5 and a `transfer` logbook entry for both keepers. A pearl listing of that fish is cancelled;
+- a minted fish of the keeper whose token is in another wallet: the fish moves to the tank of the keeper with that wallet, or into custody when nobody has it;
+- a `pending` fish whose voucher expired more than 10 minutes ago: back to `offchain` when its token does not exist, or when the id is taken by a token with other genes (that fish can never be minted on this contract, and the outcome warns about it); otherwise as above.
+
+Custody is "Bao's Holding Tank", a keeper run by the server. Nobody can sign in as it and its tank is never simulated, so a fish waiting there does not get hungry, grow, fall sick or lose health. When the wallet that owns the token signs in, the fish moves to that keeper's tank.
+
+Whatever does not add up is left alone and reported in `outcome.warnings`: a token without a fish, a token with other genes than the fish with its id, a minted fish whose token does not exist, a fish minted on another contract than `CONTRACT_ADDRESS`. These are signs of a contract and a database that do not belong together (a database that was reset, a local node that was restarted). An arriving fish is never turned away for lack of room; the outcome warns when the tank is over its capacity.
+
+`outcome.message` is one line ("On-chain check: Pip left your tank."), and `outcome.fish_id` is set when the check was about exactly one fish that is still the keeper's. The chain is read within 20 seconds; when that runs out, or the node fails, the answer is `CHAIN_UNAVAILABLE` and nothing was changed. A wallet with more than 500 tokens answers `TOO_MANY_TOKENS`.
+
+### Token metadata
+
+`GET /metadata/fish/:tokenId` and `…/image.svg` are what `tokenURI` points wallets and marketplaces at (the contract's base URI is `PUBLIC_API_URL` + `/metadata/fish/`). They are public, answer without the envelope, allow every origin (`Access-Control-Allow-Origin: *`) and may be cached for a minute. Only a `pending` or `minted` fish has metadata; any other id, and anything that is not a plain decimal number, answers `404` in the usual envelope. `external_url` is the first origin of `FRONTEND_URL` + `/fish/<id>`. They are served even when minting is off, because tokens outlive the server's settings.
+
+### Where the code is
+
+| What | Where |
+| --- | --- |
+| Voucher and EIP-712 signing, JSON-RPC client, contract reader, metadata, picture | `internal/chain` |
+| `MintVoucher`, `ConfirmMint` | `internal/service/mint_service.go` |
+| `SyncChain`, and the check at sign-in | `internal/service/chain_sync.go` |
+| `TokenMetadata`, `TokenImage` | `internal/service/metadata_service.go` |
+| Interfaces for the signer and the reader, time budgets, custody, `CheckChainSetup` | `internal/service/chain.go` |
+| The five handlers | `internal/handler/chain_handler.go` |
+| Routes | `registerChainRoutes` in `internal/routes/routes.go` |
+| Building the signer and the reader, the startup check | `connectChain`, `checkChain` in `cmd/server/main.go` |
+| A fake contract for tests | `internal/chain/chaintest` |
 
 ## Tests
 
@@ -356,8 +404,9 @@ go test ./...
 - `internal/sim`: the simulation on its own (decay, the nitrogen cycle, heating, growth, disease, determinism, score and status).
 - `internal/game`: genes, looks, odds tables, names, catalog consistency.
 - `internal/auth`, `config`: tokens, the sign-in message, signatures, settings.
-- `internal/service`: the wording helpers (whole-unit times, articles).
-- `internal/routes`: the whole API over HTTP on in-memory SQLite with a fake clock: sign-in, care, tank, shop, hatchery, market, progress, and the upgrade of a first-version database.
+- `internal/chain`: voucher signatures against the contract's own test vector, the JSON-RPC client and the contract reader against a fake node, metadata, and the picture against the client's shapes.
+- `internal/service`: the wording helpers (whole-unit times, articles); minting, the ownership check and token metadata with a real voucher signer and a fake contract (`internal/chain/chaintest`). Those tests also fail when the chain is read while a database transaction is open.
+- `internal/routes`: the whole API over HTTP on in-memory SQLite with a fake clock: sign-in, care, tank, shop, hatchery, market, progress, the blockchain routes, and the upgrade of a first-version database.
 
 One test talks to a real PostgreSQL and is skipped unless it is pointed at one:
 
@@ -367,3 +416,13 @@ go test ./internal/routes/ -run TestLegacyPostgres -v
 ```
 
 It migrates the database the way the server does at startup and loads an old keeper's snapshot. With `BAO_LIVE_URL` set to the `/api/v1` URL of a server already running on that database, it instead signs the old keeper in over HTTP with a throwaway wallet. Use a copy of the database for either mode.
+
+The blockchain flow can also be run for real against a local node: the script signs in with a local test wallet, mints a fish, reads its metadata, sends the token to another wallet and back, and checks the game after every step.
+
+```powershell
+cd ../chain
+npm run node         # terminal 1, keep it running
+npm run e2e:local    # terminal 2: no API on :4011 yet, so it deploys a fresh contract and prints the settings
+# start an API on :4011 with those settings and a new, empty database, then:
+npm run e2e:local    # runs the flow
+```

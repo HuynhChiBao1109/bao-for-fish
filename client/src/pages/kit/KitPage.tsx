@@ -64,7 +64,7 @@ function demoFish(index: number, overrides: Partial<Fish> = {}): Fish {
     location: "tank",
     breed_ready_at: null,
     listing_id: null,
-    chain: { status: index === 0 ? "minted" : "offchain", token_id: "", contract_address: "", chain_id: 80002, mint_tx_hash: "", minted_at: null },
+    chain: { status: index === 0 ? "minted" : "offchain", token_id: "", contract_address: "", chain_id: 80002, mint_tx_hash: "", minted_at: null, mint_deadline: null },
     last_fed_at: null,
     last_played_at: null,
     created_at: new Date().toISOString(),
