@@ -110,8 +110,8 @@ func TestNitrogenCycleWithWorkingFilter(t *testing.T) {
 		t.Fatalf("nitrate must build up: %.2f → %.2f", state.Tank.Water.Nitrate, water.Nitrate)
 	}
 	near(t, "filter condition", result.State.Tank.FilterCondition, 100-FilterWearPerHour*24, 0.001)
-	if Status(Score(water)) != StatusPristine {
-		t.Fatalf("a day in a healthy tank must stay pristine, got score %.1f", Score(water))
+	if Status(water) != StatusPristine {
+		t.Fatalf("a day in a healthy tank must stay pristine, got %s with score %.1f: %+v", Status(water), Score(water), water.Shown())
 	}
 }
 
@@ -467,24 +467,103 @@ func TestScoreAndStatus(t *testing.T) {
 	near(t, "thin air", ParamScore(RangeFor("oxygen"), 60), 0, 1e-9)
 	toxic := ideal
 	toxic.Ammonia = 0.75
-	if got := Status(Score(toxic)); got != StatusToxic {
+	if got := Status(toxic); got != StatusToxic {
 		t.Fatalf("0.75 ppm of ammonia is %s (score %.1f), want toxic", got, Score(toxic))
 	}
 	poor := ideal
 	poor.Ammonia = 0.65
-	if got := Status(Score(poor)); got != StatusPoor {
+	if got := Status(poor); got != StatusPoor {
 		t.Fatalf("0.65 ppm of ammonia is %s (score %.1f), want poor", got, Score(poor))
 	}
 
 	for score, want := range map[float64]string{95: StatusPristine, 90: StatusPristine, 80: StatusGood, 60: StatusFair, 40: StatusPoor, 10: StatusToxic} {
-		if got := Status(score); got != want {
-			t.Fatalf("Status(%v) = %s, want %s", score, got, want)
+		if got := StatusForScore(score); got != want {
+			t.Fatalf("StatusForScore(%v) = %s, want %s", score, got, want)
 		}
 	}
 
 	concerns := Concerns(Water{Temperature: 21, PH: 7.2, Ammonia: 0.3, Nitrate: 10, Oxygen: 90, Clarity: 95})
 	if len(concerns) != 2 || concerns[0].Range.Param != "temperature" || !concerns[0].Danger || !concerns[0].Low || concerns[1].Range.Param != "ammonia" || concerns[1].Danger {
 		t.Fatalf("concerns = %+v, want dangerous temperature first, then ammonia", concerns)
+	}
+}
+
+// The status has to agree with the gauges: "pristine" is only for water with
+// every reading inside its ideal band, however high the score.
+func TestPristineNeedsEveryReadingInItsIdealBand(t *testing.T) {
+	ideal := Water{Temperature: 25, PH: 7.2, Nitrate: 10, Oxygen: 90, Clarity: 95}
+	if got := Status(ideal); got != StatusPristine {
+		t.Fatalf("ideal water is %s, want pristine", got)
+	}
+
+	// What a new keeper's tank looked like: score 93, yet nitrate and clarity are off.
+	offBand := ideal
+	offBand.Nitrate, offBand.Clarity = 23.5, 72
+	if score := math.Round(Score(offBand)); score != 93 {
+		t.Fatalf("score = %v, want 93: the rule must not change the score", score)
+	}
+	if got := Status(offBand); got != StatusGood {
+		t.Fatalf("nitrate 23.5 and clarity 72 are %s, want good", got)
+	}
+	if concerns := Concerns(offBand); len(concerns) != 2 || concerns[0].Range.Param != "clarity" || concerns[1].Range.Param != "nitrate" {
+		t.Fatalf("concerns = %+v, want clarity then nitrate", concerns)
+	}
+
+	// One reading outside its band is enough, on either side, for every parameter.
+	for _, r := range Ranges {
+		step := math.Pow(10, -float64(r.Decimals))
+		if r.IdealMax < r.ScaleMax {
+			high := ideal
+			high.set(r.Param, r.IdealMax+step)
+			if got := Status(high); got == StatusPristine || len(Concerns(high)) != 1 {
+				t.Fatalf("%s at %v is %s with concerns %+v, want it out of pristine", r.Param, r.IdealMax+step, got, Concerns(high))
+			}
+		}
+		if r.IdealMin > r.ScaleMin {
+			low := ideal
+			low.set(r.Param, r.IdealMin-step)
+			if got := Status(low); got == StatusPristine || len(Concerns(low)) != 1 {
+				t.Fatalf("%s at %v is %s with concerns %+v, want it out of pristine", r.Param, r.IdealMin-step, got, Concerns(low))
+			}
+		}
+	}
+
+	// The rule only takes "pristine" away; it never lifts or lowers anything else.
+	fair := ideal
+	fair.Temperature = 22
+	if got := Status(fair); got != StatusFair {
+		t.Fatalf("22 °C water is %s, want fair", got)
+	}
+}
+
+// The status is judged on the readings as the keeper sees them, so a value
+// that shows as the edge of its band counts as inside it, and one that shows
+// just past the edge counts as outside.
+func TestStatusIsJudgedOnTheShownReadings(t *testing.T) {
+	ideal := Water{Temperature: 25, PH: 7.2, Nitrate: 10, Oxygen: 90, Clarity: 95}
+
+	edge := ideal
+	edge.Nitrate, edge.Clarity, edge.Ammonia, edge.PH = 20.04, 79.6, 0.254, 7.604
+	shown := edge.Shown()
+	if shown.Nitrate != 20 || shown.Clarity != 80 || shown.Ammonia != 0.25 || shown.PH != 7.6 {
+		t.Fatalf("shown = %+v, want the edges of the bands", shown)
+	}
+	if got := Status(edge); got != StatusPristine || len(Concerns(edge)) != 0 {
+		t.Fatalf("water that reads as ideal is %s with concerns %+v, want pristine and none", got, Concerns(edge))
+	}
+
+	past := ideal
+	past.Nitrate = 20.06 // reads 20.1
+	if got := Status(past); got != StatusGood {
+		t.Fatalf("nitrate reading 20.1 is %s, want good", got)
+	}
+	if concerns := Concerns(past); len(concerns) != 1 || concerns[0].Value != 20.1 {
+		t.Fatalf("concerns = %+v, want nitrate at 20.1", concerns)
+	}
+
+	rounded := Water{Temperature: 24.96, PH: 7.246, Ammonia: 0.014, Nitrite: 0.005, Nitrate: 23.46, Oxygen: 81.5, Clarity: 71.5}.Shown()
+	if rounded != (Water{Temperature: 25, PH: 7.25, Ammonia: 0.01, Nitrite: 0.01, Nitrate: 23.5, Oxygen: 82, Clarity: 72}) {
+		t.Fatalf("shown = %+v", rounded)
 	}
 }
 

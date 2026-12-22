@@ -368,7 +368,7 @@ func TestAgenda(t *testing.T) {
 		t.Fatalf("water_change item = %+v", item)
 	}
 	h.setTank(guest.ID, map[string]any{"nitrate": 48})
-	if item, _ := agendaItem(h.bootstrap(guest.Token), "water_change"); item.Severity != "warn" || !strings.Contains(item.Detail, "48 ppm") {
+	if item, _ := agendaItem(h.bootstrap(guest.Token), "water_change"); item.Severity != "warn" || !strings.Contains(item.Detail, "Nitrate is at 48.0 ppm") {
 		t.Fatalf("water_change item = %+v", item)
 	}
 	h.setTank(guest.ID, map[string]any{"nitrate": 5, "clarity": 45})

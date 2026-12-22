@@ -576,8 +576,12 @@ func TestSVGOfAFishTheGameDoesNotKnow(t *testing.T) {
 		t.Errorf("the placeholder looks like the real fish")
 	}
 	// And it is the same whatever the caller left in the other fields.
-	if !bytes.Equal(document, SVG(Fish{TokenID: 42, Body: "guppy"})) {
+	if !bytes.Equal(document, SVG(Fish{TokenID: 42})) {
 		t.Errorf("the placeholder depends on fields it should ignore")
+	}
+	other := Fish{TokenID: 42, Body: "discus", Pattern: "gradient", Fin: "veil", Stage: "fry", Rarity: "legendary", Shimmer: true}
+	if !bytes.Equal(document, SVG(other)) {
+		t.Errorf("the placeholder depends on the look of a fish the game does not know")
 	}
 }
 

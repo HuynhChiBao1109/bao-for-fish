@@ -308,6 +308,7 @@ func (s *Service) creditSeller(w *World, seller *model.Player, fish *model.Fish,
 
 // EnsureHouseStock keeps Bao's Hatchery stocked so the market is never
 // empty. It is cheap when the stock is full, and safe to call concurrently.
+// No two fish on the house's live listings share a name.
 func (s *Service) EnsureHouseStock(ctx context.Context) error {
 	if id := s.houseID.Load(); id != 0 {
 		open, err := s.repo.CountOpenListings(ctx, uint(id))
@@ -327,15 +328,49 @@ func (s *Service) EnsureHouseStock(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		taken, err := s.houseNames(ctx, tx, house)
+		if err != nil {
+			return err
+		}
 		now := s.Now()
 		for i := int(open); i < game.HouseStock; i++ {
-			if err := s.stockHouseFish(ctx, tx, house, tank, now); err != nil {
+			if err := s.stockHouseFish(ctx, tx, house, tank, now, taken); err != nil {
 				return err
 			}
 		}
 		s.houseID.Store(uint64(house.ID))
 		return nil
 	})
+}
+
+// houseNames returns the names on the house's live listings, as name keys.
+// Listings stocked before names were kept apart may repeat one; every repeat
+// after the first gets a free name here, so the shelf is put right the first
+// time the server looks at it.
+func (s *Service) houseNames(ctx context.Context, tx *repository.Repository, house *model.Player) (map[string]bool, error) {
+	fish, err := tx.FishByOwner(ctx, house.ID)
+	if err != nil {
+		return nil, err
+	}
+	taken := make(map[string]bool, game.HouseStock)
+	var repeats []*model.Fish
+	for _, listed := range fish {
+		if listed.Location != sim.LocationMarket {
+			continue
+		}
+		if key := game.NameKey(listed.Name); taken[key] {
+			repeats = append(repeats, listed)
+		} else {
+			taken[key] = true
+		}
+	}
+	for _, listed := range repeats {
+		listed.Name = game.FreeName(gamestate.GenesOf(listed), taken)
+		if err := tx.SaveFish(ctx, listed); err != nil {
+			return nil, err
+		}
+	}
+	return taken, nil
 }
 
 // houseKeeper returns the system keeper and its tank, creating them on first
@@ -372,14 +407,15 @@ func (s *Service) houseKeeper(ctx context.Context, tx *repository.Repository) (*
 	return house, tank, nil
 }
 
-// stockHouseFish creates one fish owned by the house and lists it.
-func (s *Service) stockHouseFish(ctx context.Context, tx *repository.Repository, house *model.Player, tank *model.Tank, now time.Time) error {
+// stockHouseFish creates one fish owned by the house and lists it, under a
+// name that is not in taken.
+func (s *Service) stockHouseFish(ctx context.Context, tx *repository.Repository, house *model.Player, tank *model.Tank, now time.Time, taken map[string]bool) error {
 	speciesCode, rarity := game.HousePool.Roll(s.rng)
 	species := game.MustSpecies(speciesCode)
 	genes := game.RandomGenes(s.rng)
 
 	spec := fishSpec{
-		Name: game.NameFor(genes), SpeciesCode: speciesCode, Rarity: rarity, Genes: genes,
+		Name: game.FreeName(genes, taken), SpeciesCode: speciesCode, Rarity: rarity, Genes: genes,
 		Stage: sim.StageAdult, Fullness: 85, Happiness: 85, Health: 100, Bond: game.NewOwnerBond,
 		Location: sim.LocationMarket,
 	}

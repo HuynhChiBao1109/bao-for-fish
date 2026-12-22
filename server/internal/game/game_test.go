@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -229,5 +230,46 @@ func TestLegacySpeciesNames(t *testing.T) {
 	}
 	if _, ok := SpeciesByCode(SpeciesCodeForLegacyName("Something Unknown")); !ok {
 		t.Fatal("an unknown legacy name must still map to a real species")
+	}
+}
+
+func TestFreeName(t *testing.T) {
+	genes := GenesFromSeed("free-name")
+	usual := NameFor(genes)
+
+	taken := map[string]bool{}
+	if got := FreeName(genes, taken); got != usual || !taken[NameKey(usual)] {
+		t.Fatalf("FreeName with nothing taken = %q (taken %v), want %q and the name marked", got, taken, usual)
+	}
+
+	// The usual name is gone: the next ones on the list are handed out, each once.
+	seen := map[string]bool{NameKey(usual): true}
+	for i := 1; i < len(fryNames); i++ {
+		name := FreeName(genes, taken)
+		if seen[NameKey(name)] {
+			t.Fatalf("FreeName handed out %q twice", name)
+		}
+		seen[NameKey(name)] = true
+	}
+	if len(seen) != len(fryNames) {
+		t.Fatalf("%d names handed out, want all %d", len(seen), len(fryNames))
+	}
+	// Every name taken: the genes' own name again, rather than none.
+	if got := FreeName(genes, taken); got != usual {
+		t.Fatalf("FreeName with every name taken = %q, want %q", got, usual)
+	}
+
+	// Names are compared without regard to case or surrounding spaces.
+	if got := FreeName(genes, map[string]bool{NameKey("  " + strings.ToUpper(usual) + " "): true}); got == usual {
+		t.Fatalf("FreeName returned %q although it is taken in another case", got)
+	}
+
+	// The list itself has no repeats, or keeping names apart could not work.
+	listed := map[string]bool{}
+	for _, name := range fryNames {
+		if listed[NameKey(name)] {
+			t.Fatalf("the name list has %q twice", name)
+		}
+		listed[NameKey(name)] = true
 	}
 }

@@ -277,6 +277,9 @@ func TestOwnerOfOtherFailuresAreErrors(t *testing.T) {
 		{"another custom error", func(w http.ResponseWriter, call nodeCall) {
 			replyError(w, call, `{"code":3,"message":"execution reverted","data":"0x`+wantErrorOutOfBoundsIndex+testWalletWord+word42+`"}`)
 		}, true},
+		{"another error that happens to carry the token id (Panic(42))", func(w http.ResponseWriter, call nodeCall) {
+			replyError(w, call, `{"code":3,"message":"execution reverted","data":"0x4e487b71`+word42+`"}`)
+		}, true},
 		{"nonexistent-token revert for ANOTHER token", func(w http.ResponseWriter, call nodeCall) {
 			replyError(w, call, `{"code":3,"message":"execution reverted","data":"0x`+wantErrorNonexistentToken+strings.Repeat("0", 63)+`7"}`)
 		}, true},
@@ -629,6 +632,22 @@ func TestTokensOf(t *testing.T) {
 		var statusErr *HTTPStatusError
 		if !errors.As(err, &statusErr) || tokens != nil {
 			t.Fatalf("TokensOf = %v, %v; want no tokens and *HTTPStatusError", tokens, err)
+		}
+	})
+
+	t.Run("another revert mid-listing is an error, not a changed wallet", func(t *testing.T) {
+		var requests atomic.Int64
+		node := newFakeNode(t, func(w http.ResponseWriter, call nodeCall) {
+			if requests.Add(1) == 1 {
+				replyResult(w, call, fmt.Sprintf(`"0x%064x"`, 2))
+				return
+			}
+			replyError(w, call, `{"code":3,"message":"execution reverted: nope","data":"`+revertErrorString+`"}`)
+		})
+		tokens, err := newReader(t, node).TokensOf(context.Background(), wallet)
+		var rpcErr *RPCError
+		if !errors.As(err, &rpcErr) || errors.Is(err, ErrTokensChanged) || tokens != nil {
+			t.Fatalf("TokensOf = %v, %v; want no tokens and the node's *RPCError", tokens, err)
 		}
 	})
 }

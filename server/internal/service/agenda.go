@@ -292,13 +292,13 @@ func (w *World) temperatureAgenda(settle float64) (dto.AgendaItem, bool) {
 		species := game.MustSpecies(tooCold[0].SpeciesCode)
 		item.Severity = severityWarn
 		item.Title = fmt.Sprintf("The water is too cold for %s", fishNames(tooCold))
-		item.Detail = fmt.Sprintf("The tank settles at %.1f °C and a %s needs %.0f–%.0f °C. Cold fish catch ich.", settle, species.Name, species.TempMin, species.TempMax)
+		item.Detail = fmt.Sprintf("The tank settles at %.1f °C and %s needs %.0f–%.0f °C. Cold fish catch ich.", settle, withArticle(species.Name), species.TempMin, species.TempMax)
 	case len(tooWarm) > 0:
 		species := game.MustSpecies(tooWarm[0].SpeciesCode)
 		cold = false
 		item.Severity = severityWarn
 		item.Title = fmt.Sprintf("The water is too warm for %s", fishNames(tooWarm))
-		item.Detail = fmt.Sprintf("The tank settles at %.1f °C and a %s needs %.0f–%.0f °C. Overheated fish catch ich.", settle, species.Name, species.TempMin, species.TempMax)
+		item.Detail = fmt.Sprintf("The tank settles at %.1f °C and %s needs %.0f–%.0f °C. Overheated fish catch ich.", settle, withArticle(species.Name), species.TempMin, species.TempMax)
 	case settle < band.IdealMin:
 		item.Severity = severityInfo
 		item.Title = "The water is on the cool side"

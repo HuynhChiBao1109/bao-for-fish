@@ -74,7 +74,12 @@ func SVG(fish Fish) []byte {
 		b.WriteString(`<desc>A fish from Bao for Fish</desc>`)
 	}
 
-	shape := shapeFor(fish.Body)
+	// A fish the game does not know is drawn as the outline of a guppy,
+	// whatever the other fields say.
+	shape := shapeFor("guppy")
+	if fish.InGame {
+		shape = shapeFor(fish.Body)
+	}
 	secondary := colour(fish.Secondary, defaultSecondary)
 	gradient := fish.InGame && fish.Pattern == "gradient"
 
@@ -88,7 +93,9 @@ func SVG(fish Fish) []byte {
 	b.WriteString(`<linearGradient id="bf-shade" x1="0" y1="0" x2="0" y2="1">` +
 		`<stop offset="0" stop-color="#061c26" stop-opacity="0"/><stop offset="1" stop-color="#061c26" stop-opacity="0.6"/>` +
 		`</linearGradient>`)
-	b.WriteString(`<clipPath id="bf-body"><path d="` + shape.body + `"/></clipPath>`)
+	if fish.InGame {
+		b.WriteString(`<clipPath id="bf-body"><path d="` + shape.body + `"/></clipPath>`)
+	}
 	if gradient {
 		b.WriteString(`<linearGradient id="bf-fade" x1="60" y1="0" x2="150" y2="0" gradientUnits="userSpaceOnUse">` +
 			`<stop offset="0" stop-color="` + secondary + `" stop-opacity="0.95"/><stop offset="1" stop-color="` + secondary + `" stop-opacity="0"/>` +

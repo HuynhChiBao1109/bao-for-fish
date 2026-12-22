@@ -43,13 +43,21 @@ func TestWaterChangeAndCooldown(t *testing.T) {
 		t.Fatal("a water change completes the maintenance task")
 	}
 
-	// The tank needs 30 minutes to settle.
+	// The tank needs 30 minutes to settle. Times are counted in whole units, never rounded up.
 	soon := h.fail(http.MethodPost, "/tank/water-change", guest.Token, map[string]int{"percent": 25}, http.StatusConflict, "WATER_CHANGE_TOO_SOON")
-	if !strings.Contains(soon.Message, "30 minutes") {
-		t.Fatalf("message = %q, want the remaining wait", soon.Message)
+	if soon.Message != "The water was changed less than a minute ago. Let the tank settle: you can change it again in 30 minutes." {
+		t.Fatalf("message = %q", soon.Message)
 	}
-	h.clock.Advance(29 * time.Minute)
-	h.fail(http.MethodPost, "/tank/water-change", guest.Token, map[string]int{"percent": 25}, http.StatusConflict, "WATER_CHANGE_TOO_SOON")
+	h.clock.Advance(10*time.Minute + 30*time.Second)
+	soon = h.fail(http.MethodPost, "/tank/water-change", guest.Token, map[string]int{"percent": 25}, http.StatusConflict, "WATER_CHANGE_TOO_SOON")
+	if soon.Message != "The water was changed 10 minutes ago. Let the tank settle: you can change it again in 19 minutes." {
+		t.Fatalf("message after 10 min 30 s = %q", soon.Message)
+	}
+	h.clock.Advance(18*time.Minute + 30*time.Second)
+	soon = h.fail(http.MethodPost, "/tank/water-change", guest.Token, map[string]int{"percent": 25}, http.StatusConflict, "WATER_CHANGE_TOO_SOON")
+	if soon.Message != "The water was changed 29 minutes ago. Let the tank settle: you can change it again in 1 minute." {
+		t.Fatalf("message after 29 minutes = %q", soon.Message)
+	}
 	h.clock.Advance(time.Minute)
 	gentle := h.act(http.MethodPost, "/tank/water-change", guest.Token, map[string]int{"percent": 25})
 	if gentle.Snapshot.Tank.Water.Nitrate >= 22 || len(gentle.Outcome.Warnings) != 0 || gentle.Outcome.PearlsDelta != 0 {
@@ -148,7 +156,7 @@ func TestWaterTest(t *testing.T) {
 	if tested.Outcome.Message != "The water is fair, with a score of 74 out of 100." || tested.Outcome.XPGain != 3 {
 		t.Fatalf("outcome = %+v", tested.Outcome)
 	}
-	if !hasText(tested.Outcome.Warnings, "Temperature is a little low at 22.0 °C (ideal: 24.0 °C to 27.0 °C).") {
+	if !hasText(tested.Outcome.Warnings, "Temperature is a little low at 22.0 °C (ideal: 24 °C to 27 °C).") {
 		t.Fatalf("warnings = %v", tested.Outcome.Warnings)
 	}
 	water := tested.Snapshot.Tank.Water
@@ -182,10 +190,23 @@ func TestWaterTest(t *testing.T) {
 		t.Fatalf("water log has %d test readings, want 2", tests)
 	}
 
-	// A day later the reminder is back.
-	h.clock.Advance(24 * time.Hour)
-	if item, due := agendaItem(h.bootstrap(guest.Token), "water_test"); !due || !strings.Contains(item.Detail, "a day ago") {
-		t.Fatalf("water_test item = %+v", item)
+	// A day later the reminder is back. Days are counted, never rounded up:
+	// a test 46 hours old was 1 day ago, and only at 48 hours is it 2 days.
+	for _, step := range []struct {
+		advance time.Duration
+		want    string
+	}{
+		{23*time.Hour + 59*time.Minute, ""},
+		{time.Minute, "The last test was 1 day ago."},
+		{22 * time.Hour, "The last test was 1 day ago."},
+		{time.Hour + 59*time.Minute, "The last test was 1 day ago."},
+		{time.Minute, "The last test was 2 days ago."},
+	} {
+		h.clock.Advance(step.advance)
+		item, due := agendaItem(h.bootstrap(guest.Token), "water_test")
+		if due != (step.want != "") || !strings.HasPrefix(item.Detail, step.want) {
+			t.Fatalf("%s after the test: water_test item = %+v (due %v), want %q", h.clock.Now().Sub(testStart), item, due, step.want)
+		}
 	}
 }
 
@@ -263,10 +284,6 @@ func TestTankSettings(t *testing.T) {
 	if heated.Snapshot.Tank.Equipment.TargetTemperature != 26 || heated.Snapshot.Tank.Equipment.HeaterLevel != 1 || len(heated.Outcome.Warnings) != 0 {
 		t.Fatalf("equipment = %+v, outcome %+v", heated.Snapshot.Tank.Equipment, heated.Outcome)
 	}
-	hot := h.act(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": 29})
-	if !hasText(hot.Outcome.Warnings, "holds at most 26 °C") {
-		t.Fatalf("warnings = %v, want the heater limit", hot.Outcome.Warnings)
-	}
 	h.fail(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": 35}, http.StatusBadRequest, "VALIDATION_ERROR")
 	h.fail(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": 12}, http.StatusBadRequest, "VALIDATION_ERROR")
 	h.fail(http.MethodPatch, "/tank", guest.Token, map[string]string{}, http.StatusBadRequest, "VALIDATION_ERROR")
@@ -314,4 +331,166 @@ func TestWaterLog(t *testing.T) {
 	h.fail(http.MethodGet, "/tank/readings?hours=1000", guest.Token, nil, http.StatusBadRequest, "VALIDATION_ERROR")
 	h.fail(http.MethodGet, "/tank/readings?hours=abc", guest.Token, nil, http.StatusBadRequest, "VALIDATION_ERROR")
 	h.fail(http.MethodGet, "/tank/readings?hours=-3", guest.Token, nil, http.StatusBadRequest, "VALIDATION_ERROR")
+}
+
+// waterRanges reads the ideal bands the client draws its gauges with.
+func (h *harness) waterRanges() []dto.WaterRange {
+	h.t.Helper()
+	var catalog dto.Catalog
+	h.ok(http.MethodGet, "/catalog", "", nil, &catalog)
+	return catalog.Rules.WaterRanges
+}
+
+// offBand lists the readings of a snapshot that are outside their ideal band,
+// the way a page works it out: from the numbers it is given and the catalog.
+func offBand(ranges []dto.WaterRange, water dto.TankWater) []string {
+	values := map[string]float64{
+		"temperature": water.Temperature, "ph": water.PH, "ammonia": water.Ammonia, "nitrite": water.Nitrite,
+		"nitrate": water.Nitrate, "oxygen": water.Oxygen, "clarity": water.Clarity,
+	}
+	var outside []string
+	for _, band := range ranges {
+		if value := values[band.Param]; value < band.IdealMin || value > band.IdealMax {
+			outside = append(outside, band.Param)
+		}
+	}
+	return outside
+}
+
+// A new keeper's water scored 93 and was called "pristine" while nitrate and
+// clarity were outside their ideal bands and the agenda asked for a water
+// change. The status has to agree with the readings.
+func TestWaterStatusAgreesWithTheReadings(t *testing.T) {
+	h := newHarness(t, func(s *setup) { s.demo = true })
+	ranges := h.waterRanges()
+	guest := h.guest()
+
+	fresh := guest.Snapshot.Tank.Water
+	if outside := offBand(ranges, fresh); strings.Join(outside, ",") != "nitrate,clarity" || fresh.Score < 90 {
+		t.Fatalf("the demo tank starts with %+v (outside: %v); this test wants a high score with nitrate and clarity off", fresh, outside)
+	}
+	if fresh.Status != "good" {
+		t.Fatalf("status = %s with a score of %d and %v outside their ideal bands, want good", fresh.Status, fresh.Score, offBand(ranges, fresh))
+	}
+	if _, due := agendaItem(guest.Snapshot, "water_change"); !due {
+		t.Fatalf("agenda = %+v, want the water change that the readings call for", guest.Snapshot.Agenda)
+	}
+
+	// The test says the same thing as the snapshot, and names the same readings.
+	tested := h.act(http.MethodPost, "/tank/test-water", guest.Token, nil)
+	if tested.Outcome.Message != "The water is good, with a score of "+itoa(uint(fresh.Score))+" out of 100." {
+		t.Fatalf("message = %q", tested.Outcome.Message)
+	}
+	if len(tested.Outcome.Warnings) != 2 || !hasText(tested.Outcome.Warnings, "Clarity is a little low at") || !hasText(tested.Outcome.Warnings, "Nitrate is a little high at") {
+		t.Fatalf("warnings = %v, want clarity and nitrate", tested.Outcome.Warnings)
+	}
+	var achievements []dto.Achievement
+	h.ok(http.MethodGet, "/achievements", guest.Token, nil, &achievements)
+	for _, achievement := range achievements {
+		if achievement.Code == "pristine_tests_5" && achievement.Progress != 0 {
+			t.Fatalf("a test of good water counted as pristine: %+v", achievement)
+		}
+	}
+
+	// Whatever the water looks like, "pristine" and "every reading in its ideal
+	// band" are the same thing, judged on the numbers the keeper is shown.
+	ideal := map[string]any{"temperature": 25, "ph": 7.2, "ammonia": 0, "nitrite": 0, "nitrate": 10, "oxygen": 90, "clarity": 95}
+	scenes := []struct {
+		name   string
+		change map[string]any
+		status string
+	}{
+		{"everything ideal", nil, "pristine"},
+		{"nitrate just over", map[string]any{"nitrate": 20.06}, "good"},
+		{"nitrate reads as the limit", map[string]any{"nitrate": 20.04}, "pristine"},
+		{"clarity a little low", map[string]any{"clarity": 79.4}, "good"},
+		{"clarity reads as the limit", map[string]any{"clarity": 79.6}, "pristine"},
+		{"ammonia just over", map[string]any{"ammonia": 0.26}, "good"},
+		{"ammonia reads as the limit", map[string]any{"ammonia": 0.254}, "pristine"},
+		{"ph a little high", map[string]any{"ph": 7.61}, "good"},
+		{"oxygen a little low", map[string]any{"oxygen": 79}, "good"},
+		{"temperature a little high", map[string]any{"temperature": 27.1}, "good"},
+		{"what the new keeper saw", map[string]any{"nitrate": 23.5, "clarity": 72}, "good"},
+		{"cold water", map[string]any{"temperature": 22}, "fair"},
+		{"ammonia in the danger zone", map[string]any{"ammonia": 0.65}, "poor"},
+		{"ammonia far too high", map[string]any{"ammonia": 0.8}, "toxic"},
+	}
+	for _, scene := range scenes {
+		values := map[string]any{}
+		for key, value := range ideal {
+			values[key] = value
+		}
+		for key, value := range scene.change {
+			values[key] = value
+		}
+		h.setTank(guest.ID, values)
+		water := h.bootstrap(guest.Token).Tank.Water
+		outside := offBand(ranges, water)
+		if water.Status != scene.status {
+			t.Fatalf("%s: status = %s (score %d, outside %v), want %s", scene.name, water.Status, water.Score, outside, scene.status)
+		}
+		if (water.Status == "pristine") != (len(outside) == 0) {
+			t.Fatalf("%s: status %s with %v outside their ideal bands: %+v", scene.name, water.Status, outside, water)
+		}
+	}
+}
+
+// The fitted heater decides how warm a target may be: 26 °C for the first
+// heater, 30 °C for the second. A higher target is refused with the limit in
+// the message, and the snapshot tells the client where its slider ends.
+func TestHeaterTargetIsHeldToTheHeater(t *testing.T) {
+	h := newHarness(t)
+	guest := h.guest()
+	h.setPlayer(guest.ID, map[string]any{"pearls": 500})
+
+	// No heater: no limit to report. The raw JSON must carry a null, not leave the field out.
+	bare := h.call(http.MethodGet, "/bootstrap", guest.Token, nil)
+	if !strings.Contains(bare.Raw, `"heater_level":0,"target_temperature":25,"max_target_temperature":null`) {
+		t.Fatalf("equipment without a heater: %s", bare.Raw)
+	}
+
+	fitted := h.act(http.MethodPost, "/shop/heater_1/purchase", guest.Token, nil).Snapshot.Tank.Equipment
+	if fitted.HeaterLevel != 1 || fitted.MaxTargetTemperature == nil || *fitted.MaxTargetTemperature != 26 || fitted.TargetTemperature != 25 {
+		t.Fatalf("equipment with the first heater = %+v, want a limit of 26", fitted)
+	}
+	for _, target := range []float64{26.1, 27, 29, 30} {
+		refused := h.fail(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": target}, http.StatusBadRequest, "VALIDATION_ERROR")
+		if refused.Message != "The Preset Heater holds at most 26 °C. Set a target between 20 and 26 °C, or fit the Titanium Heater from Supplies." {
+			t.Fatalf("target %v: message = %q", target, refused.Message)
+		}
+	}
+	if kept := h.bootstrap(guest.Token).Tank.Equipment; kept.TargetTemperature != 25 {
+		t.Fatalf("a refused target changed the heater: %+v", kept)
+	}
+	for _, target := range []float64{20, 26} {
+		set := h.act(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": target})
+		if set.Snapshot.Tank.Equipment.TargetTemperature != target || len(set.Outcome.Warnings) != 0 {
+			t.Fatalf("target %v: equipment %+v, outcome %+v", target, set.Snapshot.Tank.Equipment, set.Outcome)
+		}
+	}
+
+	// A target saved before this rule is shown, and kept, as what the heater holds.
+	h.setTank(guest.ID, map[string]any{"target_temperature": 29})
+	old := h.bootstrap(guest.Token).Tank.Equipment
+	if old.TargetTemperature != 26 || *old.MaxTargetTemperature != 26 {
+		t.Fatalf("an old target of 29 shows as %+v, want 26", old)
+	}
+
+	// The second heater reaches 30 °C. The old 29 must not come back with it.
+	strong := h.act(http.MethodPost, "/shop/heater_2/purchase", guest.Token, nil).Snapshot.Tank.Equipment
+	if strong.HeaterLevel != 2 || *strong.MaxTargetTemperature != 30 || strong.TargetTemperature != 26 {
+		t.Fatalf("equipment with the second heater = %+v, want a limit of 30 and the target still at 26", strong)
+	}
+	hot := h.act(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": 30})
+	if hot.Snapshot.Tank.Equipment.TargetTemperature != 30 {
+		t.Fatalf("equipment = %+v, want a target of 30", hot.Snapshot.Tank.Equipment)
+	}
+	limit := h.fail(http.MethodPatch, "/tank", guest.Token, map[string]float64{"target_temperature": 30.5}, http.StatusBadRequest, "VALIDATION_ERROR")
+	if !strings.Contains(limit.Message, "between 20 and 30 °C") {
+		t.Fatalf("message = %q", limit.Message)
+	}
+	h.clock.Advance(24 * time.Hour)
+	if settled := h.bootstrap(guest.Token).Tank.Water.Temperature; settled != 30 {
+		t.Fatalf("temperature = %v, want the 30 °C the second heater holds", settled)
+	}
 }

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"server/internal/dto"
+	"server/internal/game"
+	"server/internal/model"
 )
 
 func TestBreedIncubateHatch(t *testing.T) {
@@ -270,4 +272,139 @@ func TestFryGrowsUpWithGoodCare(t *testing.T) {
 	if stuck := fishByID(t, h.bootstrap(guest.Token), fry.ID); stuck.Stage != "fry" || stuck.Growth != 0 {
 		t.Fatalf("a hungry fry grew: %+v", stuck)
 	}
+}
+
+// "Cloud and Bao laid a Azurefin Angelfish egg": the article has to follow
+// the sound of the name behind it, wherever a message puts one in front of a
+// species, an item, a rarity or a stage.
+func TestArticlesFollowTheSoundOfTheName(t *testing.T) {
+	h := newHarness(t)
+	guest := h.guest()
+	h.setPlayer(guest.ID, map[string]any{"pearls": 500})
+	pip, fern := fishNamed(t, guest.Snapshot, "Pip"), fishNamed(t, guest.Snapshot, "Fern") // male, female
+	pair := map[string]uint{"parent_a_id": pip.ID, "parent_b_id": fern.ID}
+
+	// A stage: "a juvenile".
+	refused := h.fail(http.MethodPost, "/hatchery/breed", guest.Token, pair, http.StatusConflict, "CANNOT_BREED")
+	if refused.Message != "Pip is still a juvenile. Only adults can breed." {
+		t.Fatalf("message = %q", refused.Message)
+	}
+
+	// A species that starts with a consonant sound, in the outcome and in the journal.
+	for _, id := range []uint{pip.ID, fern.ID} {
+		h.setFish(id, map[string]any{"stage": "adult", "growth": 100, "species_code": "cloudscale_guppy", "species": "Cloudscale Guppy"})
+	}
+	guppies := h.act(http.MethodPost, "/hatchery/breed", guest.Token, pair)
+	if guppies.Outcome.Message != "Fern and Pip laid a Cloudscale Guppy egg; it hatches in 45 minutes." {
+		t.Fatalf("message = %q", guppies.Outcome.Message)
+	}
+
+	// The same pair as angelfish: "an Azurefin Angelfish".
+	for _, id := range []uint{pip.ID, fern.ID} {
+		h.setFish(id, map[string]any{"species_code": "azurefin_angelfish", "species": "Azurefin Angelfish", "breed_ready_at": nil})
+	}
+	angels := h.act(http.MethodPost, "/hatchery/breed", guest.Token, pair)
+	if angels.Outcome.Message != "Fern and Pip laid an Azurefin Angelfish egg; it hatches in 45 minutes." {
+		t.Fatalf("message = %q", angels.Outcome.Message)
+	}
+	var journal []dto.JournalEntry
+	h.ok(http.MethodGet, "/journal?kind=breed", guest.Token, nil, &journal)
+	if len(journal) != 2 || journal[0].Summary != "Fern and Pip laid an Azurefin Angelfish egg." || journal[1].Summary != "Fern and Pip laid a Cloudscale Guppy egg." {
+		t.Fatalf("breed journal = %+v", journal)
+	}
+
+	// The agenda: the unheated tank is too cold for an angelfish.
+	cold, ok := agendaItem(angels.Snapshot, "temperature")
+	if !ok || !strings.Contains(cold.Detail, " and an Azurefin Angelfish needs ") {
+		t.Fatalf("temperature item = %+v", cold)
+	}
+
+	// A rarity: "an epic" and "a rare", in the outcome and in the journal.
+	angelEgg := *angels.Outcome.EggID
+	guppyEgg := *guppies.Outcome.EggID
+	if err := h.db.Model(&model.Egg{}).Where("id = ?", angelEgg).Update("rarity", "epic").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.Model(&model.Egg{}).Where("id = ?", guppyEgg).Update("rarity", "rare").Error; err != nil {
+		t.Fatal(err)
+	}
+	h.clock.Advance(45 * time.Minute)
+	epic := h.act(http.MethodPost, "/hatchery/eggs/"+itoa(angelEgg)+"/hatch", guest.Token, map[string]string{"name": "Halo"})
+	if epic.Outcome.Message != "Halo hatched: an epic Azurefin Angelfish fry." {
+		t.Fatalf("message = %q", epic.Outcome.Message)
+	}
+	rare := h.act(http.MethodPost, "/hatchery/eggs/"+itoa(guppyEgg)+"/hatch", guest.Token, map[string]string{"name": "Dot"})
+	if rare.Outcome.Message != "Dot hatched: a rare Cloudscale Guppy fry." {
+		t.Fatalf("message = %q", rare.Outcome.Message)
+	}
+	h.ok(http.MethodGet, "/journal?kind=hatch", guest.Token, nil, &journal)
+	if len(journal) != 2 || journal[0].Summary != "Dot hatched: a rare Cloudscale Guppy fry." || journal[1].Summary != "Halo hatched: an epic Azurefin Angelfish fry." {
+		t.Fatalf("hatch journal = %+v", journal)
+	}
+
+	// An item at the start of a sentence, and a category.
+	bought := h.act(http.MethodPost, "/shop/mystery_egg/purchase", guest.Token, nil)
+	if bought.Outcome.Message != "A Mystery Egg is incubating; it hatches in 30 minutes." {
+		t.Fatalf("message = %q", bought.Outcome.Message)
+	}
+	wrong := h.fail(http.MethodPatch, "/tank", guest.Token, map[string]string{"plant_theme": "aqua"}, http.StatusBadRequest, "VALIDATION_ERROR")
+	if wrong.Message != `"aqua" is not a plant theme.` {
+		t.Fatalf("message = %q", wrong.Message)
+	}
+}
+
+// "Leave it empty and the hatchery picks a name": the name the egg's genes
+// point at, unless one of the keeper's fish already has it.
+func TestHatcheryPicksANameNoFishHas(t *testing.T) {
+	// eggGenes reads the genes of the welcome egg, once it is ready to hatch.
+	ready := func(t *testing.T) (*harness, keeper, dto.Egg, string) {
+		h := newHarness(t)
+		guest := h.guest()
+		h.clock.Advance(30 * time.Minute)
+		egg := h.bootstrap(guest.Token).Eggs[0]
+		var row model.Egg
+		if err := h.db.First(&row, egg.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		genes, ok := game.ParseGenes(row.Genes)
+		if !ok {
+			t.Fatalf("egg genes = %q", row.Genes)
+		}
+		return h, guest, egg, game.NameFor(genes)
+	}
+
+	t.Run("the usual name is taken", func(t *testing.T) {
+		h, guest, egg, usual := ready(t)
+		// One of the keeper's fish already has that name, in another case.
+		h.setFish(fishNamed(t, guest.Snapshot, "Pip").ID, map[string]any{"name": strings.ToUpper(usual)})
+
+		hatched := h.act(http.MethodPost, "/hatchery/eggs/"+itoa(egg.ID)+"/hatch", guest.Token, map[string]string{"name": "  "})
+		fry := fishByID(t, hatched.Snapshot, *hatched.Outcome.FishID)
+		if fry.Name == "" || strings.EqualFold(fry.Name, usual) {
+			t.Fatalf("the hatchery named the fry %q while %q is taken", fry.Name, strings.ToUpper(usual))
+		}
+		seen := map[string]int{}
+		for _, fish := range hatched.Snapshot.Fish {
+			seen[strings.ToLower(fish.Name)]++
+		}
+		if seen[strings.ToLower(fry.Name)] != 1 {
+			t.Fatalf("fish names = %v, want the fry's name only once", seen)
+		}
+		if !strings.HasPrefix(hatched.Outcome.Message, fry.Name+" hatched: ") {
+			t.Fatalf("message = %q", hatched.Outcome.Message)
+		}
+	})
+
+	t.Run("the usual name is free", func(t *testing.T) {
+		h, guest, egg, usual := ready(t)
+		for _, fish := range guest.Snapshot.Fish {
+			if strings.EqualFold(fish.Name, usual) {
+				h.setFish(fish.ID, map[string]any{"name": "Somebody"})
+			}
+		}
+		hatched := h.act(http.MethodPost, "/hatchery/eggs/"+itoa(egg.ID)+"/hatch", guest.Token, nil)
+		if got := fishByID(t, hatched.Snapshot, *hatched.Outcome.FishID).Name; got != usual {
+			t.Fatalf("the hatchery named the fry %q, want %q", got, usual)
+		}
+	})
 }

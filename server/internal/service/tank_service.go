@@ -65,7 +65,7 @@ func (s *Service) UpdateTank(ctx context.Context, playerID uint, settings TankSe
 			code := strings.ToLower(strings.TrimSpace(*theme.value))
 			item, ok := game.ItemByCode(code)
 			if !ok || item.Category != theme.category {
-				return apperror.Withf(apperror.ErrValidation, "%q is not a %s theme.", *theme.value, theme.category)
+				return apperror.Withf(apperror.ErrValidation, "%q is not %s theme.", *theme.value, withArticle(theme.category))
 			}
 			if w.Quantity(item.Code) < 1 {
 				return apperror.Withf(apperror.ErrItemLocked, "You do not own %s yet. Buy it in Supplies first.", item.Name)

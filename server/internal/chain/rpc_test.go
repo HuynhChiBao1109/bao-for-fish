@@ -339,15 +339,20 @@ func TestRPCCallTimesOutOnItsOwn(t *testing.T) {
 	})
 	client := node.client(t, WithRequestTimeout(80*time.Millisecond))
 
+	// The caller's own deadline is far away. It is only here so that a client
+	// without a time limit fails this test instead of hanging it.
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+
 	started := time.Now()
-	err := client.Call(context.Background(), nil, "eth_chainId")
+	err := client.Call(ctx, nil, "eth_chainId")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 	if !strings.Contains(err.Error(), "no answer within 80ms") {
-		t.Errorf("err = %v, expected it to name the time limit", err)
+		t.Errorf("err = %v, expected it to name the client's time limit", err)
 	}
-	if elapsed := time.Since(started); elapsed > 5*time.Second {
+	if elapsed := time.Since(started); elapsed > 3*time.Second {
 		t.Fatalf("Call returned after %s, the limit was 80ms", elapsed)
 	}
 }
@@ -395,7 +400,9 @@ func TestRPCErrorsNeverContainTheURL(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewRPCClient: %v", err)
 		}
-		err = client.Call(context.Background(), nil, "eth_chainId")
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		err = client.Call(ctx, nil, "eth_chainId")
 		if err == nil || strings.Contains(err.Error(), secret) {
 			t.Fatalf("err = %v; want an error without the URL", err)
 		}

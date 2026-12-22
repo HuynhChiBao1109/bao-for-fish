@@ -317,39 +317,3 @@ func nameList(fish []*model.Fish) string {
 		return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 	}
 }
-
-// Relative times are written in whole units that are counted, never rounded
-// up, the way the client words its own timestamps and countdowns: 46 hours
-// ago is "1 day ago", and 44 minutes 59 seconds to go is "44 minutes".
-
-// elapsed writes how long ago something happened, in one whole unit:
-// "less than a minute", "12 minutes", "3 hours", "2 days".
-func elapsed(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "less than a minute"
-	case d < time.Hour:
-		return plural(int(d/time.Minute), "minute", "minutes")
-	case d < 24*time.Hour:
-		return plural(int(d/time.Hour), "hour", "hours")
-	default:
-		return plural(int(d/(24*time.Hour)), "day", "days")
-	}
-}
-
-// duration writes a length of time or a wait in whole minutes:
-// "less than a minute", "45 minutes", "2 hours", "2 h 10 min".
-func duration(d time.Duration) string {
-	total := int(d / time.Minute)
-	if total < 1 {
-		return "less than a minute"
-	}
-	if total < 60 {
-		return plural(total, "minute", "minutes")
-	}
-	hours, rest := total/60, total%60
-	if rest == 0 {
-		return plural(hours, "hour", "hours")
-	}
-	return fmt.Sprintf("%d h %d min", hours, rest)
-}

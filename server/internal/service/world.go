@@ -169,6 +169,13 @@ func (s *Service) loadWorld(ctx context.Context, tx *repository.Repository, play
 		return nil, err
 	}
 
+	// A heater target saved before targets were held to the heater's limit is
+	// brought down to it: that is where the water has been settling all along.
+	if limit := sim.HeaterMaxTemperature(world.Tank.HeaterLevel); world.Tank.HeaterLevel > 0 && world.Tank.TargetTemperature > limit {
+		world.Tank.TargetTemperature = limit
+		world.dirty = true
+	}
+
 	world.resetBrokenStreak()
 	world.tick()
 	world.out = outcome{} // level-ups during the tick are not the action's doing

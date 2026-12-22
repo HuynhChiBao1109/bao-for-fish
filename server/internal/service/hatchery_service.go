@@ -54,7 +54,7 @@ func (w *World) pair(parentAID, parentBID uint) (*pairing, error) {
 	}
 	for _, fish := range []*model.Fish{a, b} {
 		if fish.Stage != sim.StageAdult {
-			blocked("%s is still a %s. Only adults can breed.", fish.Name, fish.Stage)
+			blocked("%s is still %s. Only adults can breed.", fish.Name, withArticle(fish.Stage))
 		}
 		switch fish.Location {
 		case sim.LocationQuarantine:
@@ -167,14 +167,15 @@ func (s *Service) Breed(ctx context.Context, playerID, parentAID, parentBID uint
 		w.Stats.FishBred++
 		w.About(nil, egg)
 		species := game.MustSpecies(speciesCode)
-		w.Say("%s and %s laid a %s egg; it hatches in %s.", mother.Name, father.Name, species.Name, duration(game.BreedingIncubation))
-		w.Log("breed", fmt.Sprintf("%s and %s laid a %s egg.", mother.Name, father.Name, species.Name), nil, -game.BreedingFeePearls, game.BreedKeeperXP)
+		w.Say("%s and %s laid %s egg; it hatches in %s.", mother.Name, father.Name, withArticle(species.Name), duration(game.BreedingIncubation))
+		w.Log("breed", fmt.Sprintf("%s and %s laid %s egg.", mother.Name, father.Name, withArticle(species.Name)), nil, -game.BreedingFeePearls, game.BreedKeeperXP)
 		return nil
 	})
 }
 
 // HatchEgg hatches a ready egg into a fry in the display tank. An empty name
-// lets the game pick one.
+// lets the hatchery pick one: the name the egg's genes point at on its list,
+// or the next one on the list that none of the keeper's fish already has.
 func (s *Service) HatchEgg(ctx context.Context, playerID, eggID uint, name string) (*dto.Mutation, error) {
 	return s.Mutate(ctx, playerID, func(w *World) error {
 		var egg *model.Egg
@@ -200,7 +201,11 @@ func (s *Service) HatchEgg(ctx context.Context, playerID, eggID uint, name strin
 			genes = game.RandomGenes(w.svc.rng)
 		}
 		if strings.TrimSpace(name) == "" {
-			name = game.NameFor(genes)
+			taken := make(map[string]bool, len(w.Fish))
+			for _, fish := range w.Fish {
+				taken[game.NameKey(fish.Name)] = true
+			}
+			name = game.FreeName(genes, taken)
 		}
 		name, err := cleanName(name, 1, 24, "A fish name")
 		if err != nil {
@@ -234,12 +239,4 @@ func (s *Service) HatchEgg(ctx context.Context, playerID, eggID uint, name strin
 		w.Log("hatch", fmt.Sprintf("%s hatched: %s %s fry.", fry.Name, withArticle(fry.Rarity), fry.SpeciesName), fry, 0, game.HatchKeeperXP)
 		return nil
 	})
-}
-
-// withArticle puts "a" or "an" in front of a word.
-func withArticle(word string) string {
-	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
-		return "an " + word
-	}
-	return "a " + word
 }

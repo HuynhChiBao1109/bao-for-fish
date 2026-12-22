@@ -298,5 +298,31 @@ var fryNames = []string{
 // NameFor picks a default name from the genes, so the same egg always
 // hatches with the same suggestion.
 func NameFor(genes Genes) string {
-	return fryNames[(int(genes[10])<<8|int(genes[11]))%len(fryNames)]
+	return fryNames[nameIndex(genes)]
+}
+
+func nameIndex(genes Genes) int {
+	return (int(genes[10])<<8 | int(genes[11])) % len(fryNames)
+}
+
+// NameKey is how names are compared when a new one must not repeat: without
+// regard to case or surrounding spaces.
+func NameKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+// FreeName picks the default name for these genes, or the next one on the
+// list when that name is taken, so two fish side by side do not share a name.
+// taken holds NameKey values; the name picked is added to it. When every name
+// on the list is taken the genes' own name is returned.
+func FreeName(genes Genes, taken map[string]bool) string {
+	start := nameIndex(genes)
+	for step := range fryNames {
+		name := fryNames[(start+step)%len(fryNames)]
+		if !taken[NameKey(name)] {
+			taken[NameKey(name)] = true
+			return name
+		}
+	}
+	return fryNames[start]
 }

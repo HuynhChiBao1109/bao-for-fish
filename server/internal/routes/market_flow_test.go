@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"server/internal/dto"
+	"server/internal/model"
 )
 
 func (h *harness) listings(token, query string) []dto.Listing {
@@ -308,5 +309,129 @@ func TestMarketRules(t *testing.T) {
 	h.act(http.MethodPost, buyPath, buyer.Token, nil)
 	if got := h.bootstrap(seller.Token).Player.Pearls; got != 150+19+15 {
 		t.Fatalf("seller has %d pearls, want 150 + 19 + 15 for the first sale", got)
+	}
+}
+
+// houseNames returns the fish names on the house's live listings and fails
+// the test when two of them are the same.
+func (h *harness) houseNames(token, when string) []string {
+	h.t.Helper()
+	names := []string{}
+	seen := map[string]bool{}
+	for _, listing := range h.listings(token, "") {
+		if !listing.SellerIsHouse {
+			continue
+		}
+		key := strings.ToLower(listing.Fish.Name)
+		if seen[key] {
+			h.t.Fatalf("%s: two house listings are called %s: %v", when, listing.Fish.Name, append(names, listing.Fish.Name))
+		}
+		seen[key] = true
+		names = append(names, listing.Fish.Name)
+	}
+	if len(names) != 8 {
+		h.t.Fatalf("%s: the house has %d listings, want 8", when, len(names))
+	}
+	return names
+}
+
+// The house had "Wasabi" twice and "Boba" twice among its 8 listings. A name
+// that is on a live house listing is not given to new stock.
+func TestHouseListingNamesDoNotRepeat(t *testing.T) {
+	h := newHarness(t)
+	guest := h.guest()
+	h.setPlayer(guest.ID, map[string]any{"pearls": 1000000})
+	h.houseNames(guest.Token, "first stock")
+
+	// Adopt 60 fish, one after the other; the house restocks each time. With
+	// 30 names for 8 places, names would repeat within a few rounds if nothing
+	// kept them apart.
+	for round := 1; round <= 60; round++ {
+		pick := h.listings(guest.Token, "?sort=price_asc")[0]
+		bought := h.act(http.MethodPost, "/market/listings/"+itoa(pick.ID)+"/buy", guest.Token, nil)
+		// Make room for the next one: the adopted fish leaves the story.
+		if err := h.db.Delete(&model.Fish{}, *bought.Outcome.FishID).Error; err != nil {
+			t.Fatal(err)
+		}
+		names := h.houseNames(guest.Token, "after sale "+itoa(uint(round)))
+		for _, name := range names {
+			if name == "" {
+				t.Fatalf("after sale %d: a house fish has no name: %v", round, names)
+			}
+		}
+	}
+}
+
+// Stock from before the rule may hold repeats. The house puts its shelf right
+// the next time it restocks, and leaves the names that did not repeat alone.
+func TestHouseRenamesRepeatsAlreadyOnItsShelf(t *testing.T) {
+	h := newHarness(t)
+	guest := h.guest()
+	h.setPlayer(guest.ID, map[string]any{"pearls": 5000})
+	stock := h.listings(guest.Token, "")
+
+	// Two pairs of repeats, as on the page.
+	pairs := [][2]dto.Fish{{stock[0].Fish, stock[1].Fish}, {stock[2].Fish, stock[3].Fish}}
+	for _, pair := range pairs {
+		h.setFish(pair[1].ID, map[string]any{"name": pair[0].Name})
+	}
+
+	// A sale makes the house restock.
+	h.act(http.MethodPost, "/market/listings/"+itoa(stock[7].ID)+"/buy", guest.Token, nil)
+	h.houseNames(guest.Token, "after the restock")
+
+	after := map[uint]string{}
+	for _, listing := range h.listings(guest.Token, "") {
+		after[listing.Fish.ID] = listing.Fish.Name
+	}
+	for _, index := range []int{4, 5, 6} {
+		if kept := stock[index].Fish; after[kept.ID] != kept.Name {
+			t.Fatalf("fish %d was called %s and is now %s; only the repeats may change", kept.ID, kept.Name, after[kept.ID])
+		}
+	}
+	// Of each pair the older fish keeps the name and the other gets a new one.
+	for _, pair := range pairs {
+		older, younger := pair[0], pair[1]
+		if younger.ID < older.ID {
+			older, younger = younger, older
+		}
+		if after[older.ID] != pair[0].Name || after[younger.ID] == "" || after[younger.ID] == pair[0].Name {
+			t.Fatalf("the pair called %s is now %q (fish %d) and %q (fish %d)", pair[0].Name, after[older.ID], older.ID, after[younger.ID], younger.ID)
+		}
+	}
+}
+
+// The market fee is 5% of the price in whole pearls, rounded down: the
+// integer division price × 5 / 100, which is what the client shows a seller.
+func TestMarketFeeIsRoundedDown(t *testing.T) {
+	h := newHarness(t)
+	seller, buyer := h.guest(), h.guest()
+	h.setPlayer(buyer.ID, map[string]any{"pearls": 5000})
+	pip := fishNamed(t, seller.Snapshot, "Pip")
+
+	for _, sale := range []struct{ price, fee int }{{10, 0}, {19, 0}, {20, 1}, {39, 1}, {199, 9}, {1999, 99}} {
+		fish := h.addFish(pip.ID, "Lot"+itoa(uint(sale.price)), nil)
+		before := h.bootstrap(seller.Token).Player.Pearls
+		listed := h.act(http.MethodPost, "/market/listings", seller.Token, map[string]any{"fish_id": fish, "price_pearls": sale.price})
+		bought := h.act(http.MethodPost, "/market/listings/"+itoa(*fishByID(t, listed.Snapshot, fish).ListingID)+"/buy", buyer.Token, nil)
+		if bought.Outcome.PearlsDelta != -sale.price {
+			t.Fatalf("price %d: the buyer paid %d", sale.price, -bought.Outcome.PearlsDelta)
+		}
+		// Keep the buyer's tank from filling up, and the first-sale reward out of the sums.
+		if err := h.db.Delete(&model.Fish{}, fish).Error; err != nil {
+			t.Fatal(err)
+		}
+		var journal []dto.JournalEntry
+		h.ok(http.MethodGet, "/journal?kind=sale&limit=1", seller.Token, nil, &journal)
+		if len(journal) != 1 || journal[0].PearlsDelta != sale.price-sale.fee {
+			t.Fatalf("price %d: the seller received %+v, want %d (a fee of %d)", sale.price, journal, sale.price-sale.fee, sale.fee)
+		}
+		reward := 0
+		if sale.price == 10 {
+			reward = 15 // "Open for Business", paid with the first sale
+		}
+		if got := h.bootstrap(seller.Token).Player.Pearls - before; got != sale.price-sale.fee+reward {
+			t.Fatalf("price %d: the seller's pearls rose by %d, want %d", sale.price, got, sale.price-sale.fee+reward)
+		}
 	}
 }

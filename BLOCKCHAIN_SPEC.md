@@ -480,7 +480,7 @@ Mỗi trường chặn một kiểu lạm dụng:
 | `to` | Người khác lấy được voucher cũng chỉ mint được **về ví của chủ cá**. Họ chỉ có thể trả gas hộ |
 | `tokenId` | Mỗi token chỉ tồn tại một lần. Dùng lại voucher lần hai thì contract từ chối vì token đã có. Đây là cơ chế chống replay, không cần lưu thêm nonce |
 | `genes` | Không ai sửa được DNA giữa đường: sửa một bit là chữ ký không còn khớp |
-| `deadline` | Voucher bỏ quên không sống mãi. Mặc định một giờ |
+| `deadline` | Voucher bỏ quên không sống mãi. Mặc định 15 phút (biến `MINT_VOUCHER_TTL`) |
 
 Voucher được ký theo **EIP-712** với domain:
 
@@ -587,7 +587,8 @@ React (trang Wallet)              Go API                       MetaMask         
    │◀──────────────── tx hash, rồi receipt ───────────────────────│◀──── receipt ───────────│ event FishMinted(to, 12, genes)
    │                                │                             │                         │
  3 │ POST /fish/12/mint/confirm ───▶│ eth_getTransactionReceipt: thành công?                │
-   │      { tx_hash }               │ eth_call ownerOf(12) ─────────────────────────────────▶│
+   │      { tx_hash }               │ receipt có log FishMinted(ví, 12) của đúng contract?  │
+   │                                │ eth_call ownerOf(12) ─────────────────────────────────▶│
    │◀─── { snapshot, outcome } ─────│ status = "minted", token_id = "12", ghi nhật ký       │
 ```
 
@@ -598,6 +599,8 @@ Người chơi thấy ba bước này được đánh số trong hộp thoại m
 **`POST /api/v1/fish/:id/mint/voucher`**. Cần JWT của tài khoản ví.
 
 Điều kiện: chain đã bật; người gọi không phải khách; con cá thuộc về người gọi; cá không đang rao bán; trạng thái là `offchain` hoặc `pending` (xin lại voucher khi cái cũ hết hạn là hợp lệ).
+
+Khi cấp voucher, server ghi lại hạn của nó vào con cá (cột `mint_deadline`) và chuyển cá sang `pending`. Trong `voucher`, địa chỉ `to` luôn viết thường.
 
 ```json
 {
@@ -620,7 +623,15 @@ Các số `uint256` đi dưới dạng **chuỗi thập phân**, vì JavaScript 
 
 **`POST /api/v1/fish/:id/mint/confirm`** với body `{ "tx_hash": "0x..." }`.
 
-Server không tin lời client. Nó tự hỏi blockchain: giao dịch có thành công không, và `ownerOf(12)` có đúng là ví của người chơi không. Chỉ khi đó cá mới chuyển sang `minted`. Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khác trong game.
+Server không tin lời client. Nó tự hỏi blockchain ba điều, và cả ba phải đúng thì cá mới chuyển sang `minted`:
+
+1. Giao dịch đã vào block và **thành công** (`eth_getTransactionReceipt`, `status = 1`).
+2. Receipt chứa log `FishMinted(to, tokenId, genes)` do **đúng contract của game** phát ra, với `tokenId` là con cá này và `to` là ví của người gọi. Thiếu bước này thì hash của bất kỳ giao dịch thành công nào cũng lọt qua, và database sẽ lưu sai giao dịch mint.
+3. `ownerOf(tokenId)` hiện là ví của người gọi.
+
+Server không kiểm tra giao dịch được gửi tới địa chỉ nào (trường `to` của giao dịch): một relayer trả gas hộ có thể gọi contract gián tiếp, và log ở bước 2 đã đủ chứng minh.
+
+Kết quả trả về là `{ snapshot, outcome }` như mọi hành động khác trong game. Gọi lại `confirm` cho con cá đã `minted` là vô hại: server trả về trạng thái hiện tại.
 
 | Mã lỗi | HTTP | Nghĩa |
 | --- | --- | --- |
@@ -628,9 +639,11 @@ Server không tin lời client. Nó tự hỏi blockchain: giao dịch có thàn
 | `WALLET_REQUIRED` | 403 | Đang là khách. Kết nối ví trước |
 | `NOT_FOUND` | 404 | Không có con cá đó, hoặc không phải của bạn |
 | `FISH_BUSY` | 409 | Cá đang rao bán ở chợ |
-| `ALREADY_MINTED` | 409 | Cá đã là NFT |
-| `TX_NOT_CONFIRMED` | 409 | Giao dịch chưa vào block, hoặc đã thất bại. Đợi vài giây rồi thử lại |
+| `ALREADY_MINTED` | 409 | Xin voucher cho con cá đã là NFT |
+| `TX_NOT_CONFIRMED` | 409 | Giao dịch chưa vào block. Đợi vài giây rồi gọi lại `confirm` |
+| `TX_FAILED` | 409 | Giao dịch đã vào block nhưng bị contract từ chối (revert). Chờ thêm không giúp gì: bắt đầu lại từ bước xin voucher |
 | `MINT_MISMATCH` | 409 | Giao dịch đó không mint con cá này về ví của bạn |
+| `CHAIN_UNAVAILABLE` | 502 | Server không hỏi được RPC (mạng lỗi, RPC quá tải). Thử lại sau |
 
 ### 6.6 Khi có sự cố
 
@@ -641,6 +654,7 @@ Server không tin lời client. Nó tự hỏi blockchain: giao dịch có thàn
 | Ví đang ở mạng khác | Client gọi `wallet_switchEthereumChain` trước khi gửi | `ensureChain()` trong `wallet.ts` |
 | Ví không đủ coin trả gas | Ví báo lỗi trước khi gửi | Nạp coin (faucet trên testnet) |
 | Giao dịch đã gửi nhưng người chơi đóng tab trước bước 3 | Token **đã tồn tại** on-chain, database vẫn `pending` | Lần đồng bộ kế tiếp (Phần 7) thấy token và đánh dấu `minted` |
+| Người chơi xin voucher rồi bỏ đi, không gửi giao dịch | Cá kẹt ở `pending`, không rao bán được | Sau khi voucher hết hạn thêm 10 phút dự phòng, lần đồng bộ kế tiếp kiểm tra token không tồn tại on-chain rồi trả cá về `offchain` |
 | Hai người cùng gửi một voucher | Giao dịch đầu thành công; giao dịch sau bị từ chối vì token đã tồn tại. Token vẫn về đúng `voucher.to` | Không cần làm gì |
 
 ### 6.7 Code nằm ở đâu
@@ -680,17 +694,29 @@ onChain = { tokenOfOwnerByIndex(W, i) | i = 0..n-1 }
 
 1. Với mỗi tokenId trong onChain:
      cá = con cá có id = tokenId trong database
-     nếu cá chưa ở trạng thái minted  → đánh dấu minted (trường hợp đóng tab giữa chừng)
-     nếu cá đang thuộc người khác     → chuyển về bể của người chơi này, ghi nhật ký "transfer"
+     nếu không có con cá nào như vậy        → bỏ qua, ghi một cảnh báo
+     nếu genesOf(tokenId) khác genes của cá → bỏ qua, ghi một cảnh báo (token không phải của database này)
+     nếu cá chưa ở trạng thái minted        → đánh dấu minted (trường hợp đóng tab giữa chừng)
+     nếu cá đang thuộc người khác           → chuyển về bể của người chơi này, ghi nhật ký "transfer"
 
 2. Với mỗi con cá minted mà database ghi là của người chơi, nhưng không có trong onChain:
      chủ mới = ownerOf(tokenId)
-     nếu chủ mới có tài khoản trong game → chuyển cá sang bể của họ
-     ngược lại → cá rời bể, chờ chủ mới đăng nhập
+     nếu token không tồn tại                → giữ nguyên, ghi một cảnh báo
+     nếu chủ mới vẫn là ví này              → giữ nguyên (ví vừa nhận lại token giữa hai lần đọc)
+     nếu chủ mới có tài khoản trong game    → chuyển cá sang bể của họ, ghi nhật ký cho cả hai
+     ngược lại                              → cá rời bể, do "nhà giữ hộ" trông cho tới khi chủ mới đăng nhập
 
-3. Với mỗi con cá pending đã quá hạn voucher mà không tồn tại on-chain:
-     trả về offchain
+3. Với mỗi con cá pending đã quá hạn voucher hơn 10 phút:
+     nếu ownerOf(tokenId) nói token không tồn tại → trả về offchain
+     nếu token tồn tại                            → xử lý như bước 1 hoặc bước 2
 ```
+
+Vài điều thuật toán cố ý làm:
+
+- **Thà bỏ qua còn hơn đoán.** Token lạ, DNA không khớp hay token "biến mất" đều là dấu hiệu môi trường lệch nhau (ví dụ database bị reset trong khi contract vẫn còn, hoặc node local vừa khởi động lại). Server không tự sửa những trường hợp đó; nó báo cảnh báo trong kết quả đồng bộ và để nguyên dữ liệu.
+- **10 phút dự phòng** ở bước 3 là để bù chênh lệch đồng hồ giữa server và blockchain. Nếu trả cá về `offchain` quá sớm, người chơi có thể rao bán nó bằng ngọc trai rồi vẫn kịp dùng voucher cũ để mint.
+- **"Nhà giữ hộ"** là một tài khoản hệ thống. Khi chủ mới kết nối ví, bước 1 thấy token trong ví của họ và chuyển cá từ nhà giữ hộ sang bể của họ.
+- Cả lần đồng bộ chạy trong một giới hạn thời gian tổng (20 giây). Hết giờ thì server trả `CHAIN_UNAVAILABLE` và không thay đổi gì.
 
 Vì `tokenId` bằng đúng id của con cá trong database, bước đối chiếu không cần bảng ánh xạ nào.
 
@@ -705,7 +731,9 @@ Vì `tokenId` bằng đúng id của con cá trong database, bước đối chi�
 ### 7.5 Giới hạn nên biết
 
 - Không tức thời: cần đăng nhập lại hoặc bấm đồng bộ.
-- Mỗi lần đồng bộ tốn `n + 1` lệnh RPC cho ví có `n` token. Ví có rất nhiều token sẽ chậm; khi quy mô lớn nên chuyển sang indexer (Phần 14).
+- Mỗi lần đồng bộ tốn ít nhất `n + 1` lệnh RPC cho ví có `n` token (thêm một `genesOf` cho mỗi token mới gặp, một `ownerOf` cho mỗi con cá đã rời ví hoặc đang `pending` quá hạn). Server từ chối liệt kê ví giữ hơn 500 token. Khi quy mô lớn nên chuyển sang indexer (Phần 14).
+- Liệt kê token không phải thao tác nguyên tử: nếu ví nhận hoặc chuyển token đúng lúc đang đọc, server phát hiện danh sách đổi giữa chừng và yêu cầu thử lại.
+- RPC có cân bằng tải đôi khi trả lời từ một block cũ hơn vài giây. Ngay sau khi mint, `ownerOf` có thể chưa thấy token; `confirm` khi đó trả `TX_NOT_CONFIRMED` và client thử lại.
 - Cá về bể qua đồng bộ có thể làm bể vượt sức chứa. Chain quyết định quyền sở hữu nên game không từ chối; game chỉ cảnh báo bể quá tải.
 
 Code: ⟦ref:server-sync⟧.
@@ -728,10 +756,16 @@ Server phục vụ hai endpoint công khai, không cần đăng nhập và **kh�
 | `GET /api/v1/metadata/fish/:tokenId` | JSON metadata chuẩn ERC-721: `name`, `description`, `image`, `external_url`, `attributes` |
 | `GET /api/v1/metadata/fish/:tokenId/image.svg` | Ảnh SVG của con cá, vẽ từ màu sắc trong DNA |
 
+Tên token có dạng `<tên cá> #<id>`, ví dụ `Bao #12`. `external_url` trỏ tới trang của con cá trên game (`<FRONTEND_URL>/fish/12`; nếu `FRONTEND_URL` liệt kê nhiều origin thì dùng origin đầu tiên).
+
 `attributes` gồm hai nhóm:
 
 - Bất biến, suy ra từ DNA: Species, Body, Pattern, Fin, Sex, Generation, Genes.
 - Thay đổi theo game: Level, Life stage, Rarity.
+
+Server chỉ trả metadata cho cá đang ở trạng thái `pending` hoặc `minted`. Với id không có trong database, hoặc cá chưa từng được cấp voucher, cả hai endpoint trả `404`: cá off-chain không phải là NFT nên không có metadata NFT.
+
+Ảnh SVG được vẽ bằng đúng bộ hình dạng mà game dùng ([server/internal/chain/shapes.go](server/internal/chain/shapes.go) là bản Go của [client/src/fish/shapes.ts](client/src/fish/shapes.ts), có test so từng đường nét với client). Ảnh phụ thuộc cả trạng thái game: cá bột vẽ nhỏ hơn cá trưởng thành, nên ảnh thay đổi khi cá lớn.
 
 Lưu ý vận hành:
 
@@ -1004,7 +1038,7 @@ admin gọi: grantRole(MINTER_ROLE, địaChỉMới)
 | Đem voucher sang chain hoặc contract khác | Domain EIP-712 chứa `chainId` và `verifyingContract` |
 | Sửa nội dung voucher | Sửa bất kỳ trường nào là chữ ký không còn khớp |
 | Chặn giao dịch mint rồi gửi trước (front-running) | Vô hại: token luôn về `voucher.to`. Kẻ gửi trước chỉ trả gas hộ |
-| Voucher bị bỏ quên lâu ngày | `deadline`, mặc định một giờ |
+| Voucher bị bỏ quên lâu ngày | `deadline`, mặc định 15 phút |
 | Bán cá lấy ngọc trai rồi vẫn mint | Cá `pending` và `minted` không lên được chợ ngọc trai (mục 4.4) |
 | Client báo láo "tôi mint rồi" | Server tự đọc receipt và `ownerOf` từ chain |
 | Trang giả mạo dụ người chơi ký | Thông điệp đăng nhập ghi rõ tên ứng dụng, URI, và câu "không tốn gas, không gửi giao dịch". Game không bao giờ hỏi seed phrase |
@@ -1046,6 +1080,7 @@ admin gọi: grantRole(MINTER_ROLE, địaChỉMới)
 | `BLOCKCHAIN_RPC` | rỗng | RPC mà **server** dùng để đọc chain. Có thể là URL kèm API key riêng |
 | `CONTRACT_ADDRESS` | rỗng | Địa chỉ contract `BaoFish` đã deploy |
 | `MINTER_PRIVATE_KEY` | rỗng | Khoá ký voucher. Địa chỉ của nó phải có `MINTER_ROLE` trên contract |
+| `MINT_VOUCHER_TTL` | `15m` | Voucher có hiệu lực bao lâu. Ngắn thì an toàn hơn; quá ngắn thì giao dịch chậm sẽ bị `VoucherExpired` |
 
 Minting chỉ bật khi **cả ba** biến `BLOCKCHAIN_RPC`, `CONTRACT_ADDRESS` và `MINTER_PRIVATE_KEY` có giá trị. Kiểm tra nhanh:
 
