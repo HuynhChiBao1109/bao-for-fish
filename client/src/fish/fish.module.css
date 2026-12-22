@@ -1,0 +1,257 @@
+/* ------------------------------------------------------------------- Plate */
+.plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--water-plate);
+  isolation: isolate;
+}
+
+/* A soft shaft of lamp light from the top-left corner of every plate. */
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 90% at 22% -10%, rgba(190, 255, 244, 0.34), transparent 62%);
+}
+
+.plate[data-size="sm"] {
+  width: 72px;
+  height: 52px;
+  flex: none;
+  border-radius: var(--r-control);
+}
+
+.plate[data-size="md"] {
+  height: 132px;
+}
+
+.plate[data-size="lg"] {
+  height: clamp(200px, 30vw, 280px);
+  border-radius: var(--r-stage);
+}
+
+.plateOverlay {
+  position: absolute;
+  inset: var(--s-2);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+  pointer-events: none;
+}
+
+/* -------------------------------------------------------------------- Tile */
+.tile {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-2);
+  border: 1px solid var(--glass-soft);
+  border-radius: calc(var(--r-panel) + 4px);
+  background: var(--reef);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+a.tile:hover,
+button.tile:hover:not(:disabled) {
+  border-color: var(--glass);
+  background: var(--reef-raised);
+  text-decoration: none;
+}
+
+.tile[aria-pressed="true"],
+.tile[data-selected="true"] {
+  border-color: var(--tide);
+  box-shadow: inset 0 0 0 1px var(--tide);
+}
+
+.tile:disabled {
+  opacity: 0.6;
+}
+
+.tileBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--s-2) var(--s-2);
+}
+
+.tileName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.tileName span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileMeta {
+  overflow: hidden;
+  color: var(--mist);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tileFooter {
+  margin-top: var(--s-1);
+}
+
+.tileReason {
+  color: var(--lamp);
+  font-size: var(--text-xs);
+}
+
+/* --------------------------------------------------------------------- Row */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-panel);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+a.row:hover,
+button.row:hover:not(:disabled) {
+  background: var(--glass-soft);
+  text-decoration: none;
+}
+
+.row[aria-pressed="true"],
+.row[data-selected="true"] {
+  border-color: var(--tide);
+  background: var(--tide-wash);
+}
+
+.row:disabled {
+  opacity: 0.55;
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.rowName span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMeta {
+  overflow: hidden;
+  color: var(--mist);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowAside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* ------------------------------------------------------------------ Picker */
+.pickerList {
+  display: grid;
+  gap: 2px;
+}
+
+/* --------------------------------------------------------------- Item icon */
+.itemIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--item-color, var(--tide)) 16%, transparent);
+  color: var(--item-color, var(--tide));
+}
+
+.itemIcon[data-size="sm"] {
+  width: 30px;
+  height: 30px;
+}
+
+.itemIcon[data-size="lg"] {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-panel);
+}
+
+/* --------------------------------------------------------------------- Egg */
+.egg {
+  display: block;
+  height: auto;
+  flex: none;
+  overflow: visible;
+}
+
+.egg[data-ready="true"] .eggShell {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: eggWobble 1.6s ease-in-out infinite;
+}
+
+@keyframes eggWobble {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  70% {
+    transform: rotate(-7deg);
+  }
+
+  80% {
+    transform: rotate(6deg);
+  }
+
+  90% {
+    transform: rotate(-3deg);
+  }
+}

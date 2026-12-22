@@ -1,0 +1,71 @@
+.sprite {
+  display: block;
+  height: auto;
+  aspect-ratio: 5 / 3;
+  flex: none;
+  overflow: visible;
+}
+
+.sprite[data-facing="left"] {
+  transform: scaleX(-1);
+}
+
+.sprite[data-muted="true"] {
+  filter: grayscale(0.85) brightness(0.8);
+  opacity: 0.6;
+}
+
+.body,
+.tail,
+.pectoral {
+  transform-box: view-box;
+}
+
+.sprite[data-animated="true"] .tail {
+  animation: tailSway 0.9s ease-in-out infinite alternate;
+}
+
+.sprite[data-animated="true"] .pectoral {
+  animation: finFlutter 1.3s ease-in-out infinite alternate;
+}
+
+/* Fin rot: fins look thin and frayed. */
+.sprite[data-disease="fin_rot"] .fins,
+.sprite[data-disease="fin_rot"] .tail {
+  opacity: 0.5;
+  stroke: #04202b;
+  stroke-opacity: 0.5;
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+}
+
+/* Bloat: a swollen body. */
+.sprite[data-disease="bloat"] .body {
+  transform: scaleY(1.14);
+  transform-origin: 118px 60px;
+}
+
+/* A sick fish swims slowly. */
+.sprite[data-disease][data-animated="true"] .tail {
+  animation-duration: 1.9s;
+}
+
+@keyframes tailSway {
+  from {
+    transform: rotate(-8deg);
+  }
+
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes finFlutter {
+  from {
+    transform: rotate(-10deg);
+  }
+
+  to {
+    transform: rotate(12deg);
+  }
+}

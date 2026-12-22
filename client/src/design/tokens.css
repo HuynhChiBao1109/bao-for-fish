@@ -1,0 +1,82 @@
+/*
+ * Bao for Fish — design tokens.
+ *
+ * Idea: a dim room with one lit tank. Chrome is matte deep-water teal and
+ * never glows; the only luminous surface in the product is water itself.
+ * Colour is information: tide = interactive, seagrass = good, lamp = caution
+ * and pearls, coral = danger. Primary actions are plain foam-white.
+ */
+:root {
+  /* Surfaces, darkest to lightest */
+  --abyss: #061c26;
+  --trench: #082530;
+  --reef: #0e313e;
+  --reef-raised: #154150;
+  --glass: #205362;
+  --glass-soft: rgba(140, 220, 220, 0.12);
+
+  /* Text */
+  --foam: #ecf7f4;
+  --mist: #a6c4c6;
+  --silt: #7fa3a6;
+
+  /* Meaning */
+  --tide: #46d3c8;
+  --tide-deep: #12766f;
+  --seagrass: #6fdc9f;
+  --lamp: #ffc861;
+  --coral: #ff7d68;
+
+  --tide-wash: rgba(70, 211, 200, 0.12);
+  --seagrass-wash: rgba(111, 220, 159, 0.13);
+  --lamp-wash: rgba(255, 200, 97, 0.13);
+  --coral-wash: rgba(255, 125, 104, 0.14);
+
+  /* Rarity */
+  --rarity-common: #a6c4c6;
+  --rarity-rare: #7fbcff;
+  --rarity-epic: #c9a8ff;
+  --rarity-legendary: #ffc861;
+
+  /* Lit water, used only inside tanks and fish plates */
+  --water-top: #2bc0b6;
+  --water-mid: #0f7f92;
+  --water-deep: #083f5a;
+  --water-plate: linear-gradient(180deg, #17899a 0%, #0c5873 58%, #093f5b 100%);
+
+  /* Type */
+  --font-display: "Unbounded Variable", "Unbounded", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-text: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-md: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.3125rem; /* 21 */
+  --text-2xl: 1.5rem; /* 24 */
+  --text-3xl: 2.25rem; /* 36 */
+  --text-4xl: 3rem; /* 48 */
+
+  /* Space, 4px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+
+  /* Radius follows size: small controls are tight, the tank is soft */
+  --r-control: 7px;
+  --r-panel: 12px;
+  --r-stage: 22px;
+  --r-pill: 999px;
+
+  --rail-width: 92px;
+  --strip-height: 60px;
+  --content-max: 1320px;
+
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --focus-ring: 0 0 0 2px var(--abyss), 0 0 0 4px var(--tide);
+}
