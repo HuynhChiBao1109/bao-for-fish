@@ -100,11 +100,17 @@ export function itemFacts(item: Item, catalog: Catalog, tank: Tank): string[] {
       if (item.equipment_kind === "tank") {
         const tier = catalog.tank_tiers.find((entry) => entry.tier === item.tank_tier);
         if (!tier) return ["A larger tank"];
-        return [`${formatNumber(tier.volume_liters)} litres`, `Room for ${tier.capacity} fish`, `Yours holds ${formatNumber(tank.volume_liters)} litres and ${tank.capacity} fish`];
+        const facts = [`${formatNumber(tier.volume_liters)} litres`, `Room for ${tier.capacity} fish`];
+        if (tier.tier === tank.tier) facts.push("This is your tank");
+        else facts.push(`Yours holds ${formatNumber(tank.volume_liters)} litres and ${tank.capacity} fish`);
+        return facts;
       }
       if (item.equipment_kind === "") return [];
       const part = partWord[item.equipment_kind];
       const current = currentLevel(item.equipment_kind, tank);
+      if (current >= item.equipment_level) {
+        return [`Level ${item.equipment_level} ${part}`, current === item.equipment_level ? "Fitted to your tank" : `Yours is already level ${current}`];
+      }
       return [
         current === 0 ? `Fits a level ${item.equipment_level} ${part}` : `Upgrades the ${part} to level ${item.equipment_level}`,
         current === 0 ? `You have no ${part} yet` : `Yours is level ${current}`,

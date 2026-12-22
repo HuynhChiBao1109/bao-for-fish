@@ -1,23 +1,28 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import * as api from "../../api/client";
 import type { Fish } from "../../api/types";
 import { formatDateTime, timeAgo } from "../../lib/format";
 import { useNow, useResource } from "../../state/useResource";
-import { InlineError, Panel, Pearls, Skeleton } from "../../ui";
+import { Button, InlineError, Panel, Pearls, Skeleton } from "../../ui";
 import { journalTone } from "./profile";
 import styles from "./profile.module.css";
 
+/** How many entries to ask the logbook for, and how many to show before "Show all". */
 const LIMIT = 20;
+const PREVIEW = 8;
 
 /** The fish's last entries in the logbook, newest first. */
-export default function HistoryPanel({ fish, className }: { fish: Fish; className?: string }) {
+export default function HistoryPanel({ fish }: { fish: Fish }) {
   const journal = useResource(() => api.getJournal({ fish_id: fish.id, limit: LIMIT }), [fish.id]);
   const now = new Date(useNow(30_000));
+  const [expanded, setExpanded] = useState(false);
   const entries = journal.data ?? [];
+  const shown = expanded ? entries : entries.slice(0, PREVIEW);
 
   return (
-    <Panel title="History" className={className} aside={<Link to="/logbook">Open the logbook</Link>}>
+    <Panel title="History" aside={<Link to="/logbook">Open the logbook</Link>}>
       {journal.loading ? (
         <div className={styles.historyLoading} role="status" aria-label="Loading history">
           <Skeleton height={18} width="72%" />
@@ -31,7 +36,7 @@ export default function HistoryPanel({ fish, className }: { fish: Fish; classNam
       ) : (
         <>
           <ol className={styles.timeline}>
-            {entries.map((entry) => (
+            {shown.map((entry) => (
               <li key={entry.id} className={styles.entry} data-tone={journalTone(entry.kind)}>
                 <time dateTime={entry.created_at} title={formatDateTime(entry.created_at)}>
                   {timeAgo(entry.created_at, now)}
@@ -51,7 +56,14 @@ export default function HistoryPanel({ fish, className }: { fish: Fish; classNam
               </li>
             ))}
           </ol>
-          {entries.length >= LIMIT && <p className={styles.historyMore}>Showing the latest {LIMIT} entries.</p>}
+          {entries.length > PREVIEW && (
+            <div className={styles.historyMore}>
+              <Button variant="quiet" size="sm" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+                {expanded ? "Show fewer" : `Show ${entries.length - PREVIEW} more`}
+              </Button>
+              {expanded && entries.length >= LIMIT && <span>These are the latest {LIMIT}. The logbook has the rest.</span>}
+            </div>
+          )}
         </>
       )}
     </Panel>

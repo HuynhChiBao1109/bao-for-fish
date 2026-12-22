@@ -1,6 +1,7 @@
 /* ------------------------------------------------------------------ Layout */
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
   margin-bottom: var(--s-5);
 }
@@ -617,9 +618,9 @@
 }
 
 .facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-6);
 }
 
 .facts div {
@@ -671,6 +672,11 @@
   gap: var(--s-3);
 }
 
+.historyControls > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .historyControls .paramSelect {
   display: none;
   flex: 1 1 150px;
@@ -716,6 +722,11 @@
 .historyLoading {
   display: grid;
   gap: var(--s-4);
+}
+
+/* The shared empty state pads itself; pull it back to the panel's left edge. */
+.historyEmpty {
+  margin: calc(-1 * var(--s-4)) calc(-1 * var(--s-5));
 }
 
 /* Water log */

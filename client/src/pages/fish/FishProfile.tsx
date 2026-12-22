@@ -31,17 +31,36 @@ export default function FishProfile({ fish }: { fish: Fish }) {
 
       <ProfileHero fish={fish} care={care} />
 
+      {/*
+        Two columns on a wide screen: the fish's own life on the left, reference
+        and ownership on the right. On a narrow screen they merge into one stream
+        whose order is set in the stylesheet (see .columns in profile.module.css).
+      */}
       <div className={styles.columns}>
         <div className={styles.column}>
-          <ConditionPanel fish={fish} care={care} />
-          <HistoryPanel fish={fish} className={styles.history} />
+          <div data-part="condition">
+            <ConditionPanel fish={fish} care={care} />
+          </div>
+          <div data-part="family">
+            <FamilyPanel fish={fish} />
+          </div>
+          <div data-part="history">
+            <HistoryPanel fish={fish} />
+          </div>
         </div>
         <div className={styles.column}>
-          <CareSheetPanel fish={fish} />
-          <BreedingStatusPanel fish={fish} />
-          <FamilyPanel fish={fish} />
-          <OwnershipPanel fish={fish} />
-          <MarketPanel fish={fish} />
+          <div data-part="sheet">
+            <CareSheetPanel fish={fish} />
+          </div>
+          <div data-part="breeding">
+            <BreedingStatusPanel fish={fish} />
+          </div>
+          <div data-part="ownership">
+            <OwnershipPanel fish={fish} />
+          </div>
+          <div data-part="market">
+            <MarketPanel fish={fish} />
+          </div>
         </div>
       </div>
     </article>

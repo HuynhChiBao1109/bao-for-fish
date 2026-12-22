@@ -66,48 +66,51 @@ export default function HistoryPanel({ ranges, water, initialParam }: HistoryPan
   return (
     <Panel title="History" lede="How each reading has moved over time. Tests and water changes are marked, because they explain most of the jumps.">
       <div className={styles.historyBody}>
-      <div className={styles.historyControls}>
-        <Tabs className={styles.paramTabs} label="Parameter" options={paramOptions} value={range.param} onChange={setParam} />
-        <Select className={styles.paramSelect} aria-label="Parameter" value={range.param} onChange={(event) => setParam(event.target.value as Param)}>
-          {ranges.map((entry) => (
-            <option key={entry.param} value={entry.param}>
-              {entry.label}
-            </option>
-          ))}
-        </Select>
-        <Tabs label="Period" options={periodOptions} value={periodId} onChange={setPeriodId} />
-      </div>
-
-      {log.error && <InlineError message={data ? `The water log could not be refreshed. ${log.error}` : log.error} onRetry={log.reload} />}
-
-      {!data && !log.error && (
-        <div className={styles.historyLoading} role="status" aria-label="Loading the water log">
-          <Skeleton height={300} />
-          <Skeleton height={140} />
+        {/* One row of filters above everything they scope: the chart and the log. */}
+        <div className={styles.historyControls}>
+          <Tabs className={styles.paramTabs} label="Parameter" options={paramOptions} value={range.param} onChange={setParam} />
+          <Select className={styles.paramSelect} aria-label="Parameter" value={range.param} onChange={(event) => setParam(event.target.value as Param)}>
+            {ranges.map((entry) => (
+              <option key={entry.param} value={entry.param}>
+                {entry.label}
+              </option>
+            ))}
+          </Select>
+          <Tabs label="Period" options={periodOptions} value={periodId} onChange={setPeriodId} />
         </div>
-      )}
 
-      {data && data.readings.length === 0 && (
-        <EmptyState
-          align="start"
-          icon={<FlaskConical size={20} aria-hidden="true" />}
-          title={`No readings in ${period.phrase}`}
-          action={
-            <Button icon={<FlaskConical size={16} aria-hidden="true" />} busy={testing} disabled={anyBusy} onClick={() => void act("water:test", () => testWater())}>
-              Test water
-            </Button>
-          }
-        >
-          The tank logs a reading by itself every few hours, and each test or water change adds one. Test the water to record the first.
-        </EmptyState>
-      )}
+        {log.error && <InlineError message={data ? `The water log could not be refreshed. ${log.error}` : log.error} onRetry={log.reload} />}
 
-      {data && data.readings.length > 0 && (
-        <>
-          <ReadingChart readings={data.readings} range={range} periodLabel={period.phrase} stale={stale} />
-          <WaterLog readings={data.readings} ranges={ranges} activeParam={range.param} periodLabel={stale ? periodById(String(data.hours) as PeriodId).phrase : period.phrase} />
-        </>
-      )}
+        {!data && !log.error && (
+          <div className={styles.historyLoading} role="status" aria-label="Loading the water log">
+            <Skeleton height={300} />
+            <Skeleton height={140} />
+          </div>
+        )}
+
+        {data && data.readings.length === 0 && (
+          <div className={styles.historyEmpty}>
+            <EmptyState
+              align="start"
+              icon={<FlaskConical size={20} aria-hidden="true" />}
+              title={`No readings in ${period.phrase}`}
+              action={
+                <Button icon={<FlaskConical size={16} aria-hidden="true" />} busy={testing} disabled={anyBusy} onClick={() => void act("water:test", () => testWater())}>
+                  Test water
+                </Button>
+              }
+            >
+              The tank logs a reading by itself every few hours, and each test or water change adds one. Test the water to record the first.
+            </EmptyState>
+          </div>
+        )}
+
+        {data && data.readings.length > 0 && (
+          <>
+            <ReadingChart readings={data.readings} range={range} periodLabel={period.phrase} stale={stale} />
+            <WaterLog readings={data.readings} ranges={ranges} activeParam={range.param} periodLabel={stale ? periodById(String(data.hours) as PeriodId).phrase : period.phrase} />
+          </>
+        )}
       </div>
     </Panel>
   );

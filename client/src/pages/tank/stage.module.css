@@ -459,7 +459,6 @@
 /* --------------------------------------------------------------------- Haze */
 .murkBack,
 .murkFront,
-.specks,
 .dim,
 .glass {
   position: absolute;
@@ -483,19 +482,8 @@
 
 /* Below a clarity of about 50, bits start to hang in the water. */
 .specks {
-  background-image:
-    radial-gradient(circle, color-mix(in oklab, var(--foam) 70%, var(--algae)) 0 1px, transparent 1.6px),
-    radial-gradient(circle, color-mix(in oklab, var(--foam) 60%, var(--algae)) 0 1.4px, transparent 2px),
-    radial-gradient(circle, color-mix(in oklab, var(--foam) 50%, var(--algae)) 0 0.9px, transparent 1.4px);
-  background-position:
-    12px 30px,
-    70px 96px,
-    40px 60px;
-  background-size:
-    127px 113px,
-    211px 173px,
-    89px 139px;
-  opacity: calc((var(--murk) - 0.32) * 1.5);
+  fill: color-mix(in oklab, var(--foam) 62%, var(--algae));
+  opacity: calc((var(--murk) - 0.3) * 1.5);
   transition: opacity 900ms ease;
 }
 

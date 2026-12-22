@@ -48,6 +48,7 @@ export default function FishPage() {
         <Panel tone="sunken">
           <EmptyState
             title="Your tank is waiting for its first fish"
+            align="start"
             action={
               <div className={styles.emptyActions}>
                 <LinkButton to="/hatchery" variant="primary">
@@ -87,6 +88,7 @@ export default function FishPage() {
             <Panel tone="sunken">
               <EmptyState
                 title="No fish match"
+                align="start"
                 action={
                   filtered && (
                     <Button onClick={() => setParams({}, { replace: true })}>Clear filters</Button>

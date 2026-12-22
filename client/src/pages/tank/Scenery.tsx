@@ -10,7 +10,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-import { blade, coralTree, kelp, leaf, petal, stem } from "./sceneryPaths";
+import { blade, coralTree, kelp, leaf, petal, seeded, stem } from "./sceneryPaths";
 import type { Kelp, Twig } from "./sceneryPaths";
 import type { PlantTheme, ToyTheme } from "./tankLogic";
 import styles from "./stage.module.css";
@@ -417,6 +417,22 @@ export function Surface() {
       <path d="M0 58Q100 64 200 58T400 58T600 58T800 58T1000 58T1200 58T1400 58T1600 58L1600 160L0 160Z" fill={`url(#${id}-glow)`} className={styles.lit} />
       <path d="M0 0L1600 0L1600 58Q1500 52 1400 58T1200 58T1000 58T800 58T600 58T400 58T200 58T0 58Z" className={styles.air} />
       <path d="M0 58Q100 64 200 58T400 58T600 58T800 58T1000 58T1200 58T1400 58T1600 58" className={styles.waterline} />
+    </svg>
+  );
+}
+
+const SPECKS = (() => {
+  const random = seeded(97);
+  return Array.from({ length: 84 }, () => ({ x: random() * 1600, y: 70 + random() * 840, r: 1.6 + random() * 3.4, o: 0.25 + random() * 0.6 }));
+})();
+
+/** Bits hanging in dirty water. */
+export function Specks() {
+  return (
+    <svg className={[styles.scene, styles.specks].join(" ")} viewBox={SCENE_BOX} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      {SPECKS.map((speck, index) => (
+        <circle key={index} cx={speck.x.toFixed(1)} cy={speck.y.toFixed(1)} r={speck.r.toFixed(1)} opacity={speck.o.toFixed(2)} />
+      ))}
     </svg>
   );
 }

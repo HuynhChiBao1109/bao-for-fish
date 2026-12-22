@@ -13,10 +13,14 @@
 }
 
 .external {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
   font-weight: 500;
+}
+
+/* Inline, so the arrow stays with the last word when the link wraps. */
+.external svg {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: -2px;
 }
 
 .inlineLink {
@@ -253,6 +257,11 @@
   gap: var(--s-3) var(--s-4);
 }
 
+.syncNote {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
 /* --------------------------------------------------------------- Explainer */
 .explainerIntro {
   color: var(--mist);
@@ -316,6 +325,18 @@
 /* ------------------------------------------------------------- Mint dialog */
 .mintFish {
   margin: 0 calc(var(--s-2) * -1) var(--s-4);
+}
+
+.dna {
+  padding: 0 var(--s-2);
+  color: var(--mist);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.dna .num {
+  color: var(--foam);
+  font-weight: 500;
 }
 
 .steps {

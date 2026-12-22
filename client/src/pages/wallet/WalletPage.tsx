@@ -21,11 +21,16 @@ export default function WalletPage() {
 
   const chainReady = Boolean(chain?.enabled);
 
-  // One plain reason why nothing on this page can be minted or synced, or "".
+  // One plain reason why nothing can be minted right now, or "".
   let blocked = "";
   if (!chainReady) blocked = "Minting is not switched on for this server.";
-  else if (player.is_guest) blocked = "Connect a wallet first. Only a keeper signed in with a wallet can mint.";
+  else if (player.is_guest) blocked = "Only a keeper signed in with a wallet can mint. Connect a wallet at the top of this page.";
   else if (!network.present) blocked = "No wallet was found in this browser. Open the game in the browser where your wallet is installed.";
+
+  // Checking ownership happens on the server, so it only needs a wallet keeper and a chain.
+  let syncBlocked = "";
+  if (!chainReady) syncBlocked = "Not available: minting is not switched on for this server.";
+  else if (player.is_guest) syncBlocked = "Connect a wallet first. A guest tank has no tokens to check.";
 
   // The mint dialog is driven by the URL so other pages can link to /wallet?fish={id}.
   const mintId = Number(searchParams.get("fish"));
@@ -47,14 +52,19 @@ export default function WalletPage() {
     <>
       <PageHeader
         title="Wallet"
-        lede="Connect a wallet to keep your tank under your own address, and mint fish as tokens that your wallet owns. Both are optional: the game plays the same without them."
+        lede={
+          player.is_guest
+            ? "Connect a wallet to keep your tank under your own address, and mint fish as tokens that your wallet owns. Both are optional: the game plays the same without them."
+            : "Your wallet connection, and the fish you can mint as tokens that your wallet owns. Minting is optional: the game plays the same without it."
+        }
       />
 
       <div className={styles.layout}>
         <div className={styles.main}>
           <ConnectionPanel chain={chain} network={network} />
-          <ChainFishList chain={chain} blocked={blocked} onMint={setMintParam} />
-          <SyncPanel blocked={player.is_guest || !chainReady ? blocked : ""} />
+          {/* With the chain off, the notice right above the list already says why. */}
+          <ChainFishList chain={chain} blocked={blocked} showReason={chainReady} onMint={setMintParam} />
+          <SyncPanel blocked={syncBlocked} />
         </div>
         <HowItWorks chain={chain} />
       </div>
@@ -70,12 +80,12 @@ function SyncPanel({ blocked }: { blocked: string }) {
   const locked = useBusy();
 
   return (
-    <Panel title="Check ownership" lede="Use this after buying, selling or transferring a Bao fish outside the game. It reads from the blockchain who owns each token and updates your tank to match. It is free.">
+    <Panel title="Check ownership" lede="Use this after buying, selling or transferring a Bao fish outside the game. It reads who owns each token from the blockchain and updates your tank to match.">
       <div className={styles.syncRow}>
         <Button icon={<RefreshCw size={15} aria-hidden="true" />} busy={syncing} disabled={Boolean(blocked) || locked} onClick={() => void act("chain-sync", () => api.syncChain())}>
           Check on-chain ownership
         </Button>
-        {blocked && <p className={styles.reason}>{blocked}</p>}
+        {blocked ? <p className={styles.reason}>{blocked}</p> : <p className={styles.syncNote}>Free. Nothing to sign and nothing to pay.</p>}
       </div>
     </Panel>
   );

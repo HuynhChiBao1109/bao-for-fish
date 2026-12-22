@@ -17,7 +17,7 @@ import { clamp } from "../../lib/format";
 import { useCatalog } from "../../state/store";
 import Bubbles from "./Bubbles";
 import ButtonLink from "./ButtonLink";
-import { BackScenery, FrontScenery, LightShafts, Surface } from "./Scenery";
+import { BackScenery, FrontScenery, LightShafts, Specks, Surface } from "./Scenery";
 import { layerOf, moodOf, SCENE } from "./swim";
 import type { SwimmerSpec } from "./swim";
 import { lightTheme, murkLevel, plantTheme, spriteUnits, toyTheme } from "./tankLogic";
@@ -133,9 +133,9 @@ export default function TankStage({ tank, fish, selectedId = null, onSelect, cue
 
       <div className={styles.sceneBox}>
         <FrontScenery plants={plants} toy={toy} />
+        {murk > 0.3 && <Specks />}
       </div>
       <div className={styles.murkFront} />
-      <div className={styles.specks} />
       <Surface />
       <div className={styles.dim} />
       <div className={styles.glass} />

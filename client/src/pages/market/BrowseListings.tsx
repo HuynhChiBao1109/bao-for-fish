@@ -70,7 +70,7 @@ export default function BrowseListings({ onSell }: { onSell: () => void }) {
             </Select>
           </Field>
         </div>
-        {listings.data && (
+        {items.length > 0 && (
           <p className={styles.resultLine}>
             <span className="num">{formatNumber(items.length)}</span> {filtered ? (items.length === 1 ? "fish matches" : "fish match") : "fish for sale"}
             {filtered && (

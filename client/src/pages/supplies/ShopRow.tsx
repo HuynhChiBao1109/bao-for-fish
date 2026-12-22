@@ -36,7 +36,8 @@ export default function ShopRow({ entry, facts, need, justBought, onBought }: Sh
   const quantity = item.consumable ? packs : 1;
   const total = item.pearl_cost * quantity;
   const missing = total - pearls;
-  const low = item.consumable && owned > 0 && owned < LOW_STOCK;
+  // Medicine comes two doses to a pack, so only food can meaningfully "run low".
+  const low = item.category === "food" && owned > 0 && owned < LOW_STOCK;
 
   async function buy() {
     const result = await act(`buy:${item.code}`, () => purchaseItem(item.code, quantity));
@@ -80,9 +81,9 @@ export default function ShopRow({ entry, facts, need, justBought, onBought }: Sh
             Fitted to the tank. <Link to="/water">See it in the water lab</Link>.
           </p>
         )}
-        {isDecor(item) && owned > 0 && (
+        {isDecor(item) && justBought && (
           <p className={styles.followUp}>
-            <Link to="/tank">Place it with Decorate on the tank page</Link>.
+            Yours now. <Link to="/tank">Place it with Decorate on the tank page</Link>.
           </p>
         )}
       </div>
@@ -107,20 +108,20 @@ export default function ShopRow({ entry, facts, need, justBought, onBought }: Sh
               </Button>
             </div>
             {(item.consumable || missing > 0) && (
-              <p className={styles.outcome} aria-live="polite">
+              <div className={styles.outcome} aria-live="polite">
                 {item.consumable && packs > 1 && (
-                  <>
-                    Total <Pearls amount={total} tone={missing > 0 ? "short" : "default"} />.{" "}
-                  </>
+                  <p>
+                    {packs} packs cost <Pearls amount={total} tone={missing > 0 ? "short" : "default"} />
+                  </p>
                 )}
                 {missing > 0 ? (
-                  <span className={styles.short}>
+                  <p className={styles.short}>
                     You need {formatNumber(missing)} more {missing === 1 ? "pearl" : "pearls"}.
-                  </span>
+                  </p>
                 ) : (
-                  `You will hold ${countText(item, owned + quantity * item.pack_size)}.`
+                  <p>You will hold {countText(item, owned + quantity * item.pack_size)}.</p>
                 )}
-              </p>
+              </div>
             )}
           </>
         ) : (

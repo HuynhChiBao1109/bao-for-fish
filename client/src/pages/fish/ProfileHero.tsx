@@ -6,7 +6,7 @@ import FishPlate from "../../fish/FishPlate";
 import { locationLabel, sexLabel } from "../../fish/labels";
 import { ChainTag, RarityTag, StageTag } from "../../fish/tags";
 import type { Care } from "../../fish/useCare";
-import { formatAge, formatDecimal, formatNumber } from "../../lib/format";
+import { capitalize, formatAge, formatDecimal, formatNumber } from "../../lib/format";
 import { IconButton, Meter, Tag } from "../../ui";
 import { levelProgress } from "./profile";
 import RenameDialog from "./RenameDialog";
@@ -48,7 +48,7 @@ export default function ProfileHero({ fish, care }: { fish: Fish; care: Care }) 
           </div>
           <div>
             <dt>Age</dt>
-            <dd>{formatAge(fish.age_days)}</dd>
+            <dd>{capitalize(formatAge(fish.age_days))}</dd>
           </div>
           <div>
             <dt>Size</dt>

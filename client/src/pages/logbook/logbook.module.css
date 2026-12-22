@@ -482,9 +482,7 @@
   .achievementWhen {
     text-align: left;
   }
-}
 
-@media (max-width: 720px) {
   .task {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--s-2) var(--s-3);

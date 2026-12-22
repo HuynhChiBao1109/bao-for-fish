@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus, X } from "lucide-react";
 
 import type { Fish } from "../../api/types";
@@ -40,7 +40,7 @@ export default function BreedingPanel({ primary }: { primary: boolean }) {
   const other = picking ? parents[picking === "a" ? "b" : "a"] : undefined;
 
   return (
-    <section className={styles.breeding} aria-labelledby="breeding-title">
+    <section aria-labelledby="breeding-title">
       <header className={styles.sectionHead}>
         <h2 id="breeding-title">Breeding</h2>
         <p>
@@ -50,17 +50,8 @@ export default function BreedingPanel({ primary }: { primary: boolean }) {
 
       {adults.length < 2 ? (
         <Panel tone="sunken">
-          <EmptyState
-            title="You need two adult fish to breed"
-            align="start"
-            action={
-              <div className={styles.actions}>
-                <LinkButton to="/market">Adopt an adult on the market</LinkButton>
-                <LinkButton to="/supplies">Buy an egg in supplies</LinkButton>
-              </div>
-            }
-          >
-            {adultsSentence(adults.length, fish.filter((item) => item.stage !== "adult" && item.location !== "market").length)} A pair is one adult male and one adult female.
+          <EmptyState title="You need two adult fish to breed" align="start" action={<LinkButton to="/market">Browse the market</LinkButton>}>
+            {adultsSentence(adults.length, fish.filter((item) => item.stage !== "adult" && item.location !== "market").length)} A pair is one adult male and one adult female. Adopt an adult on the market, or raise one from an egg bought in <Link to="/supplies">supplies</Link>.
           </EmptyState>
         </Panel>
       ) : (
@@ -143,5 +134,4 @@ function ParentSlot({ label, fish, onPick, onClear }: { label: "first" | "second
 function adultsSentence(adults: number, growing: number): string {
   const have = adults === 0 ? "None of your fish is an adult yet." : "You have 1 adult fish.";
   if (growing === 0) return have;
-  return `${have} ${growing === 1 ? "1 more is" : `${growing} more are`} still growing.`;
-}
+  return `${have} ${growing === 1 ? "1 more is" : `${growing} more are`} still growing

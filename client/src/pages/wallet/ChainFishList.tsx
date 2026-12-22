@@ -14,6 +14,8 @@ type ChainFishListProps = {
   chain: ChainConfig | null;
   /** Why nothing can be minted right now (guest, chain off, no wallet), or "". */
   blocked: string;
+  /** Print `blocked` above the list. Off when the page already says it right above. */
+  showReason: boolean;
   onMint: (fishId: number) => void;
 };
 
@@ -21,7 +23,7 @@ type ChainFishListProps = {
 const order: Record<ChainStatus, number> = { pending: 0, minted: 1, offchain: 2 };
 
 /** Every fish the keeper owns, with where it stands between the game and the blockchain. */
-export default function ChainFishList({ chain, blocked, onMint }: ChainFishListProps) {
+export default function ChainFishList({ chain, blocked, showReason, onMint }: ChainFishListProps) {
   const fishList = useFishList();
   const flows = useMintFlow((state) => state.flows);
 
@@ -34,10 +36,10 @@ export default function ChainFishList({ chain, blocked, onMint }: ChainFishListP
       lede="Minting a fish creates a token for it that your wallet owns. Fish you do not mint stay ordinary game fish, and nothing is lost by leaving them that way."
       flush
     >
-      {blocked && (
+      {blocked && showReason && (
         <p className={styles.listNotice}>
           <Info size={15} aria-hidden="true" />
-          <span>{blocked} The Mint buttons are off until then.</span>
+          <span>{blocked}</span>
         </p>
       )}
 
@@ -72,13 +74,13 @@ type ChainFishRowProps = {
 function ChainFishRow({ fish, chain, blocked, running, onMint }: ChainFishRowProps) {
   const { status, token_id: tokenId } = fish.chain;
   const listed = fish.location === "market";
-  const reason = blocked || (listed ? "Listed on the market. Remove the listing to mint." : "");
+  const reason = blocked || (listed ? "Remove its market listing to mint" : "");
   const tokenUrl = chain && tokenId ? explorerTokenUrl(chain, tokenId) : "";
 
   return (
     <li className={styles.fishRow}>
       <div className={styles.fishCell}>
-        <FishRow fish={fish} to={`/fish/${fish.id}`} reason={status !== "minted" && listed ? "Listed on the market. Remove the listing to mint." : undefined} />
+        <FishRow fish={fish} to={`/fish/${fish.id}`} reason={status !== "minted" && listed ? "Remove its market listing to mint" : undefined} />
       </div>
 
       {status === "minted" ? (

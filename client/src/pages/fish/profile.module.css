@@ -98,6 +98,10 @@
   min-width: 0;
 }
 
+.column > div {
+  min-width: 0;
+}
+
 .quiet {
   color: var(--mist);
 }
@@ -296,7 +300,8 @@
 /* ------------------------------------------------------------------ Family */
 .parents {
   display: grid;
-  gap: var(--s-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--s-3) var(--s-5);
 }
 
 .parents dd {
@@ -423,7 +428,13 @@
 }
 
 .historyMore {
-  margin-top: var(--s-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-top: var(--s-3);
+  /* Line the quiet button's label up with the timeline's markers. */
+  margin-left: calc(var(--s-3) * -1);
   color: var(--silt);
   font-size: var(--text-xs);
 }
@@ -439,8 +450,32 @@
     display: contents;
   }
 
-  .history {
+  .column > [data-part="condition"] {
     order: 1;
+  }
+
+  .column > [data-part="sheet"] {
+    order: 2;
+  }
+
+  .column > [data-part="breeding"] {
+    order: 3;
+  }
+
+  .column > [data-part="family"] {
+    order: 4;
+  }
+
+  .column > [data-part="ownership"] {
+    order: 5;
+  }
+
+  .column > [data-part="market"] {
+    order: 6;
+  }
+
+  .column > [data-part="history"] {
+    order: 7;
   }
 }
 

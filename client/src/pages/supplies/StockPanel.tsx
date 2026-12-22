@@ -85,14 +85,21 @@ export default function StockPanel({ stock, shop, className }: StockPanelProps) 
           <h3>Medicine</h3>
           <span className="num">{total({ category: "medicine" }, stock.medicineDoses)}</span>
         </header>
-        {stock.needs.map((need) => (
-          <div key={need.disease.code} className={styles.stockNeed}>
-            <p>
-              {needSentence(need)}, and you hold {need.held === 0 ? "no doses" : `only ${countText({ category: "medicine" }, need.held)}`} of its medicine.
-            </p>
-            <Restock entry={find(need.disease.medicine_code)} />
-          </div>
-        ))}
+        {stock.needs.map((need) => {
+          const medicine = find(need.disease.medicine_code);
+          // Until the shop has loaded the medicine has no name to show.
+          const name = medicine?.item.name;
+          const doses = countText({ category: "medicine" }, need.held);
+          return (
+            <div key={need.disease.code} className={styles.stockNeed}>
+              <p>
+                {needSentence(need)}, and you hold{" "}
+                {need.held === 0 ? (name ? `no ${name}` : "no medicine for it") : name ? `only ${doses} of ${name}` : `only ${doses} of the medicine for it`}.
+              </p>
+              <Restock entry={medicine} />
+            </div>
+          );
+        })}
         {stock.medicines.length > 0 ? (
           <ul className={styles.stockList}>
             {stock.medicines.map((line) => (

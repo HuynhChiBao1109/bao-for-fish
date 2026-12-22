@@ -10,7 +10,7 @@ import { EmptyState, IconButton, Panel } from "../../ui";
 import LinkButton from "../fish/LinkButton";
 import EggCard from "./EggCard";
 import HatchDialog from "./HatchDialog";
-import { eggProgress, eggSecondsLeft } from "./hatchery";
+import { eggProgress, eggSecondsLeft, isBreedingAdult } from "./hatchery";
 import { useSnapshotArrival } from "./useSnapshotArrival";
 import styles from "./hatchery.module.css";
 
@@ -51,6 +51,7 @@ export default function Incubator() {
   }, [due, locked, refresh]);
 
   const capacity = rules.hatchery_capacity;
+  const canPair = fish.filter(isBreedingAdult).length >= 2;
   const tankFull = tank.population >= tank.capacity;
   const firstReady = clocked.find((item) => item.egg.ready || item.secondsLeft <= 0)?.egg.id;
   const hatching = eggs.find((egg) => egg.id === hatchingId);
@@ -110,7 +111,7 @@ export default function Incubator() {
             action={
               <div className={styles.actions}>
                 <LinkButton to="/supplies">Buy an egg in supplies</LinkButton>
-                <a href="#breeding-title">Pair two fish below</a>
+                {canPair && <a href="#breeding-title">Pair two fish below</a>}
               </div>
             }
           >

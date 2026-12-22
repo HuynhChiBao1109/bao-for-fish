@@ -176,15 +176,11 @@ export default function MintDialog({ fish, chain, blocked, onClose }: MintDialog
       footer={footer}
     >
       <div className={styles.mintFish}>
-        <FishRow
-          fish={fish}
-          meta={
-            <>
-              {fish.species_name}, DNA <span className="num">{shortGenes(fish.genes)}</span>
-            </>
-          }
-          aside={<RarityTag rarity={fish.rarity} />}
-        />
+        <FishRow fish={fish} aside={<RarityTag rarity={fish.rarity} />} />
+        <p className={styles.dna}>
+          DNA <span className="num">{shortGenes(fish.genes)}</span>
+          <span> is the value written on-chain</span>
+        </p>
       </div>
 
       <p className="visually-hidden" role="status">
@@ -195,7 +191,7 @@ export default function MintDialog({ fish, chain, blocked, onClose }: MintDialog
         <div className={styles.success}>
           <p>
             Token <strong className="num">#{tokenId}</strong>
-            {chain ? ` on ${chain.chain_name}` : ""} now stands for {name}
+            {chain ? ` on ${chain.chain_name}` : ""} {done ? "now stands" : "stands"} for {name}
             {player.wallet_address ? (
               <>
                 , owned by <span className="num">{shortAddress(player.wallet_address)}</span>
@@ -307,7 +303,8 @@ function Step({ index, state, title, children, live }: StepProps) {
           <h3>{title}</h3>
           <span className={styles.stepState}>{stateLabel[state]}</span>
         </div>
-        <p className={styles.stepText}>{children}</p>
+        {/* What a step does matters before it runs; once it is done, only the result stays. */}
+        {state !== "done" && <p className={styles.stepText}>{children}</p>}
         {live && <div className={styles.stepLive}>{live}</div>}
       </div>
     </li>

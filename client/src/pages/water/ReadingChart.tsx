@@ -218,7 +218,8 @@ export default function ReadingChart({ readings, range, periodLabel, stale = fal
             <line className={styles.axis} x1={margin.left} x2={plotRight} y1={plotBottom} y2={plotBottom} />
             {xTicks.map((tick) => {
               const px = x(tick.at);
-              const anchor = px - margin.left < 24 ? "start" : plotRight - px < 24 ? "end" : "middle";
+              // Labels stay centred on their tick unless that would push them off the drawing.
+              const anchor = px < 26 ? "start" : width - px < 26 ? "end" : "middle";
               return (
                 <g key={tick.at}>
                   <line className={styles.axis} x1={px} x2={px} y1={plotBottom} y2={plotBottom + 4} />
@@ -262,8 +263,9 @@ export default function ReadingChart({ readings, range, periodLabel, stale = fal
               return null;
             })}
 
-            {last.reading.source === "auto" && <circle className={styles.endDot} cx={x(last.time)} cy={y(last.value)} r={3.5} />}
-            <text className={`${styles.endLabel} num`} x={plotRight + 9} y={Math.min(plotBottom - 2, Math.max(margin.top + 4, y(last.value)))} dy="0.35em">
+            {last.reading.source === "auto" && <circle className={styles.endDot} cx={x(last.time)} cy={y(last.value)} r={points.length === 1 ? 4.5 : 3.5} />}
+            {/* The latest value is the one direct label; a lone reading wears it beside its dot. */}
+            <text className={`${styles.endLabel} num`} x={points.length === 1 ? x(last.time) + 11 : plotRight + 9} y={Math.min(plotBottom - 2, Math.max(margin.top + 4, y(last.value)))} dy="0.35em">
               {formatParam(range.param, last.value)}
             </text>
 

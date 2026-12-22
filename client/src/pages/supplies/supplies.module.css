@@ -18,11 +18,13 @@
 /* ------------------------------------------------------------------ Layout */
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
 }
 
 .catalogue {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--s-4);
   min-width: 0;
@@ -48,6 +50,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2) var(--s-4);
+}
+
+/* Let the shelf tabs scroll sideways instead of widening the page. */
+.shelfBar > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .shelfNote {
@@ -122,7 +130,7 @@
 
 .itemBuy {
   display: grid;
-  grid-column: 1 / -1;
+  grid-column: 2;
   align-content: start;
   justify-items: start;
   gap: var(--s-2);
@@ -151,15 +159,13 @@
 }
 
 .outcome {
+  display: grid;
+  gap: 2px;
   color: var(--mist);
   font-size: var(--text-xs);
 }
 
-.outcome > span:first-child:not(.short) {
-  font-size: inherit;
-}
-
-.short {
+.outcome .short {
   color: var(--coral);
 }
 
