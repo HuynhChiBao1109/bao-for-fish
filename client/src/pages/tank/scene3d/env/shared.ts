@@ -238,7 +238,8 @@ export function tankMaterial<T extends MeshStandardMaterial>(material: T, shared
           float envFacing = mix(0.28, 1.0, smoothstep(-0.35, 0.75, envNormal.y));
           float envWet = 1.0 - smoothstep(SURFACE_Y - 0.06, SURFACE_Y + 0.02, envPoint.y);
           float envNet = causticAt(envPoint) * lampPool(envPoint) * envFacing * envWet * envShade;
-          totalEmissiveRadiance += diffuseColor.rgb * uRay * (envNet * uGlow * ${caustics.toFixed(3)});
+          // The net is the lamp's own light gathered by the ripples, so it takes the lamp's colour: softer under the moon and at sunset.
+          totalEmissiveRadiance += diffuseColor.rgb * uRay * uKey * (envNet * uGlow * ${caustics.toFixed(3)});
         }`
             : ""
         }
