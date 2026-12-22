@@ -628,6 +628,60 @@
   will-change: transform;
 }
 
+/* ------------------------------------------------------------------ 3D tank */
+/* The layer of the 3D tank. Plain lit water shows until its first frame is painted, then the tank fades in. */
+.deep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(in oklab, var(--w-top) 0%, var(--w-mid) 42%, var(--w-deep) 100%);
+  touch-action: pan-y;
+}
+
+.stage[data-lit="false"] .deep {
+  background: linear-gradient(in oklab, color-mix(in oklab, var(--abyss) 70%, var(--w-deep)) 0%, var(--abyss) 100%);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+
+.deep[data-live="true"] .canvas {
+  opacity: 1;
+}
+
+/* The ring round the selected fish: the view moves the box, the ring inside eases in. */
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.markerRing {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid color-mix(in oklab, var(--foam) 72%, transparent);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.82);
+  transition:
+    opacity 220ms ease,
+    transform 320ms var(--ease-out);
+}
+
+.marker[data-on="true"] .markerRing {
+  opacity: 1;
+  transform: scale(1);
+}
+
 /* ----------------------------------------------------------------- Overlays */
 .population,
 .lightSwitch {
@@ -737,5 +791,10 @@
   .swayLeft,
   .swayRight {
     animation: none;
+  }
+
+  .canvas,
+  .markerRing {
+    transition: none;
   }
 }
