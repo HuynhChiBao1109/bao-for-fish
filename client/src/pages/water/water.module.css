@@ -16,8 +16,25 @@
       "stocking equipment";
   }
 
+  /*
+   * The readings panel is as tall as the care and equipment panels beside it.
+   * Spare height goes between the readings, never into a blank band below them.
+   */
   .areaReadings {
     grid-area: readings;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .areaReadings > :last-child {
+    flex: 1;
+    display: grid;
+  }
+
+  /* Each reading takes an equal share and sits in the middle of it, so the rules stay evenly spaced. */
+  .areaReadings .readings > li {
+    display: grid;
+    align-content: center;
   }
 
   .areaCare {

@@ -142,7 +142,7 @@ export default function EquipmentPanel({ tank, shop, temperatureRange }: Equipme
                 checked={equipment.light_on}
                 label="Tank light"
                 disabled={anyBusy}
-                onChange={(next) => void act("tank:light", () => updateTank({ light_on: next }))}
+                onChange={(next) => void act("tank:light", () => updateTank({ light_on: next }), { quiet: true })}
               />
             </span>
           }

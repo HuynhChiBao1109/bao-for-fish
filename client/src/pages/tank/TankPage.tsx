@@ -129,7 +129,8 @@ export default function TankPage() {
             onSelect={setSelectedId}
             cue={cue}
             locked={locked}
-            onToggleLight={() => void act("light", () => api.updateTank({ light_on: !tank.equipment.light_on }))}
+            // The switch itself shows the new state, so the toggle needs no toast.
+            onToggleLight={() => void act("light", () => api.updateTank({ light_on: !tank.equipment.light_on }), { quiet: true })}
           />
           <FishDock fish={tankFish} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
         </div>
