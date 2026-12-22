@@ -181,7 +181,7 @@ func newChain(fish *model.Fish, defaultChainID int64) FishChain {
 	if chainID == 0 {
 		chainID = defaultChainID
 	}
-	return FishChain{
+	chain := FishChain{
 		Status:          status,
 		TokenID:         fish.ChainTokenID,
 		ContractAddress: fish.ContractAddress,
@@ -189,6 +189,10 @@ func newChain(fish *model.Fish, defaultChainID int64) FishChain {
 		MintTxHash:      fish.MintTxHash,
 		MintedAt:        StampPtr(fish.MintedAt),
 	}
+	if status == game.ChainPending {
+		chain.MintDeadline = StampPtr(fish.MintDeadline)
+	}
+	return chain
 }
 
 // NewFishList maps fish in the given order. The result is never nil.

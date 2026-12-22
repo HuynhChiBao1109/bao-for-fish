@@ -12,21 +12,23 @@ import styles from "./water.module.css";
 type HeaterControlProps = {
   /** The saved target, from the tank. */
   target: number;
+  /** The highest target the fitted heater can hold; the slider ends there. */
+  limit: number | null;
   /** The temperature band of the catalog, drawn under the slider. */
   range: WaterRange | undefined;
 };
 
-const { min, max, step } = HEATER_TARGET;
-
-function share(value: number): number {
-  return clamp((value - min) / (max - min), 0, 1) * 100;
-}
+const { min, step } = HEATER_TARGET;
 
 /**
- * Heater target from 20 to 30 °C. Dragging only moves a draft; "Set" saves it,
- * so the tank is not updated on every tick of the slider.
+ * Heater target from 20 °C up to what the fitted heater can hold. Dragging only
+ * moves a draft; "Set" saves it, so the tank is not updated on every tick of
+ * the slider.
  */
-export default function HeaterControl({ target, range }: HeaterControlProps) {
+export default function HeaterControl({ target, limit, range }: HeaterControlProps) {
+  const max = clamp(limit ?? HEATER_TARGET.max, min + step, HEATER_TARGET.max);
+  const share = (value: number) => clamp((value - min) / (max - min), 0, 1) * 100;
+
   const id = useId();
   const act = useAct();
   const saving = useBusy("tank:heater");

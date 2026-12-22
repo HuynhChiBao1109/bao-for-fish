@@ -152,7 +152,8 @@ export async function ensureChain(config: ChainConfig): Promise<void> {
             chainName: config.chain_name,
             nativeCurrency: { name: config.currency_symbol, symbol: config.currency_symbol, decimals: 18 },
             rpcUrls: [config.rpc_url],
-            blockExplorerUrls: config.explorer_url ? [config.explorer_url] : [],
+            // Wallets reject an empty list here: leave the key out when there is no explorer (a local chain).
+            ...(config.explorer_url ? { blockExplorerUrls: [config.explorer_url] } : {}),
           },
         ],
       });

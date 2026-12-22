@@ -434,7 +434,7 @@ Sau khi xác minh, server cấp **JWT**: một chuỗi do server ký bằng `JWT
 | Sinh nonce, dựng thông điệp, `ecrecover`: `NewNonce()`, `ChallengeMessage()`, `VerifyPersonalSign()` | [server/internal/auth/wallet.go](server/internal/auth/wallet.go) |
 | Lưu nonce, kiểm tra hạn, đốt nonce, nâng cấp khách: `WalletChallenge()`, `VerifyWallet()` | [server/internal/service/auth_service.go](server/internal/service/auth_service.go) |
 | Ký và kiểm tra JWT: `Issue()`, `Parse()` | [server/internal/auth/token.go](server/internal/auth/token.go) |
-| Middleware đọc JWT cho mọi request | [server/internal/middleware/middleware.go](server/internal/middleware/middleware.go) |
+| Middleware đọc JWT cho mọi request (`RequireAuth()`), và chặn khách ở các endpoint chain (`RequireWalletKeeper()`) | [server/internal/middleware/auth.go](server/internal/middleware/auth.go) |
 
 Phép kiểm tra cốt lõi phía server, viết gọn:
 
@@ -1204,6 +1204,7 @@ Lỗi hay gặp khi chạy local:
 | Mint bị từ chối với `InvalidSigner` | Khoá minter trên server không khớp địa chỉ được cấp `MINTER_ROLE` lúc deploy | Dùng đúng khoá của tài khoản #1, hoặc deploy lại |
 | Server chạy trong Docker không gọi được RPC | Trong container, `127.0.0.1` là chính container | Dùng `http://host.docker.internal:8545` |
 | Khởi động lại node thì contract biến mất | Node Hardhat lưu mọi thứ trong RAM | Chạy lại `npm run deploy:local` |
+| Game báo "This fish is already minted" với một con cá chưa từng mint | `npm run mint:local` đã mint token mang đúng id đó (script lấy id còn trống đầu tiên, thường là 1), còn database của game không biết token này | Mint một con cá khác, hoặc khởi động lại node rồi deploy lại. Khi bấm đồng bộ, server bỏ qua token lạ và hiện một cảnh báo (mục 7.3) |
 
 ### 12.2 Deploy lên Polygon Amoy (testnet công khai)
 
@@ -1294,15 +1295,16 @@ Những gì **chưa có**, xếp theo thứ tự nên làm:
 | # | Việc | Vì sao | Độ khó |
 | --- | --- | --- | --- |
 | 1 | Xác minh mã nguồn trên Polygonscan | Minh bạch; explorer hiện được tên hàm | Thấp |
-| 2 | Phát event cập nhật metadata (ERC-4906) | Marketplace tự làm mới khi cá lên level | Thấp, nhưng phải deploy contract mới |
-| 3 | Tiền bản quyền (ERC-2981) | Nhận phần trăm khi NFT được bán lại | Thấp, deploy mới |
-| 4 | Mint không tốn gas cho người chơi (relayer) | Người mới không cần có POL. Contract **đã cho phép** người thứ ba gửi voucher, chỉ cần thêm một dịch vụ gửi hộ | Trung bình |
-| 5 | Indexer nghe event `Transfer` | Đồng bộ tức thời thay vì phải bấm nút | Trung bình |
-| 6 | Ảnh trên IPFS | NFT không còn phụ thuộc server của ta | Trung bình |
-| 7 | Chợ on-chain (mua bán bằng POL ngay trong game) | Giao dịch NFT trong game | Cao: thêm contract, cần audit |
-| 8 | Ngọc trai thành token ERC-20 | Kinh tế on-chain | Cao, kèm rủi ro pháp lý. Cân nhắc kỹ |
-| 9 | Lai tạo on-chain (ghi cha mẹ vào contract) | Phả hệ kiểm chứng được | Cao |
-| 10 | Contract nâng cấp được (proxy) | Sửa được lỗi sau deploy | Cao, thêm bề mặt tấn công |
+| 2 | Trang công khai cho từng con cá | `external_url` trong metadata trỏ tới `/fish/<id>`, nhưng hôm nay trang đó chỉ chủ của con cá xem được. Người xem NFT từ marketplace cần một trang không đòi đăng nhập | Thấp |
+| 3 | Phát event cập nhật metadata (ERC-4906) | Marketplace tự làm mới khi cá lên level | Thấp, nhưng phải deploy contract mới |
+| 4 | Tiền bản quyền (ERC-2981) | Nhận phần trăm khi NFT được bán lại | Thấp, deploy mới |
+| 5 | Mint không tốn gas cho người chơi (relayer) | Người mới không cần có POL. Contract **đã cho phép** người thứ ba gửi voucher, chỉ cần thêm một dịch vụ gửi hộ | Trung bình |
+| 6 | Indexer nghe event `Transfer` | Đồng bộ tức thời thay vì phải bấm nút | Trung bình |
+| 7 | Ảnh trên IPFS | NFT không còn phụ thuộc server của ta | Trung bình |
+| 8 | Chợ on-chain (mua bán bằng POL ngay trong game) | Giao dịch NFT trong game | Cao: thêm contract, cần audit |
+| 9 | Ngọc trai thành token ERC-20 | Kinh tế on-chain | Cao, kèm rủi ro pháp lý. Cân nhắc kỹ |
+| 10 | Lai tạo on-chain (ghi cha mẹ vào contract) | Phả hệ kiểm chứng được | Cao |
+| 11 | Contract nâng cấp được (proxy) | Sửa được lỗi sau deploy | Cao, thêm bề mặt tấn công |
 
 ---
 

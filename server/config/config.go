@@ -57,20 +57,36 @@ type AppSetting struct {
 	SeedDemoData bool
 }
 
-// ChainSetting describes the network fish are minted on. Minting is enabled
-// only when RPCURL, ContractAddress and MinterPrivateKey are all set.
+// Mint vouchers are valid for MINT_VOUCHER_TTL, held inside this range. Too
+// short and a slow transaction expires on the way; too long and a forgotten
+// voucher keeps its fish "pending" for nothing.
+const (
+	DefaultVoucherTTL = 15 * time.Minute
+	MinVoucherTTL     = time.Minute
+	MaxVoucherTTL     = time.Hour
+)
+
+// ChainSetting describes the network fish are minted on. Minting is
+// configured only when RPCURL, ContractAddress and MinterPrivateKey are all
+// set.
 type ChainSetting struct {
-	ChainID          int64
-	Name             string
-	CurrencySymbol   string
+	ChainID        int64
+	Name           string
+	CurrencySymbol string
+	// ExplorerURL is "" when the chain has no block explorer (a local node).
 	ExplorerURL      string
 	PublicRPCURL     string
 	RPCURL           string
 	ContractAddress  string
 	MinterPrivateKey string
+	// VoucherTTL is how long a mint voucher stays valid.
+	VoucherTTL time.Duration
 }
 
-// Enabled reports whether the server can mint.
+// Enabled reports whether minting is configured: the RPC, the contract and
+// the minter key are all set. Whether the server can really mint is decided
+// at startup, when the key and the address are parsed; see
+// service.ChainEnabled.
 func (c ChainSetting) Enabled() bool {
 	return c.RPCURL != "" && c.ContractAddress != "" && c.MinterPrivateKey != ""
 }
@@ -110,11 +126,12 @@ func Load() Config {
 			ChainID:          int64(intEnv("CHAIN_ID", 80002)),
 			Name:             env("CHAIN_NAME", "Polygon Amoy"),
 			CurrencySymbol:   env("CHAIN_CURRENCY", "POL"),
-			ExplorerURL:      strings.TrimRight(env("CHAIN_EXPLORER_URL", "https://amoy.polygonscan.com"), "/"),
+			ExplorerURL:      strings.TrimRight(envIfUnset("CHAIN_EXPLORER_URL", "https://amoy.polygonscan.com"), "/"),
 			PublicRPCURL:     env("CHAIN_PUBLIC_RPC", "https://polygon-amoy.drpc.org"),
 			RPCURL:           strings.TrimSpace(os.Getenv("BLOCKCHAIN_RPC")),
 			ContractAddress:  strings.TrimSpace(os.Getenv("CONTRACT_ADDRESS")),
 			MinterPrivateKey: strings.TrimSpace(os.Getenv("MINTER_PRIVATE_KEY")),
+			VoucherTTL:       ClampVoucherTTL(durationEnv("MINT_VOUCHER_TTL", DefaultVoucherTTL)),
 		},
 	}
 }
@@ -151,11 +168,37 @@ func (c ServerSetting) Address() string {
 	return c.Host + ":" + c.Port
 }
 
+// ClampVoucherTTL holds a voucher lifetime inside the allowed range. Zero or
+// less means "not set" and gives the default.
+func ClampVoucherTTL(ttl time.Duration) time.Duration {
+	switch {
+	case ttl <= 0:
+		return DefaultVoucherTTL
+	case ttl < MinVoucherTTL:
+		return MinVoucherTTL
+	case ttl > MaxVoucherTTL:
+		return MaxVoucherTTL
+	default:
+		return ttl
+	}
+}
+
 func env(key, fallback string) string {
 	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
 		return value
 	}
 	return fallback
+}
+
+// envIfUnset is env for a variable whose empty value means something: the
+// fallback is used only when the variable is not set at all. "KEY=" in the
+// environment or in .env gives "".
+func envIfUnset(key, fallback string) string {
+	value, set := os.LookupEnv(key)
+	if !set {
+		return fallback
+	}
+	return strings.TrimSpace(value)
 }
 
 func intEnv(key string, fallback int) int {

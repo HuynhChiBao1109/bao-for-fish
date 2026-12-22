@@ -61,6 +61,10 @@ type Fish struct {
 	ChainID         int64  `gorm:"not null;default:0"`
 	MintTxHash      string `gorm:"size:80;not null;default:''"`
 	MintedAt        *time.Time
+	// MintDeadline is when the latest mint voucher of a "pending" fish
+	// expires. A sync may give the fish back to the pearl game only well
+	// after it; nil once the fish is minted or off-chain again.
+	MintDeadline *time.Time
 
 	LastFedAt    *time.Time
 	LastPlayedAt *time.Time

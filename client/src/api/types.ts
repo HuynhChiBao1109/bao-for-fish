@@ -183,6 +183,8 @@ export type TankEquipment = {
   heater_level: number;
   /** °C the heater aims for (only meaningful when heater_level > 0). */
   target_temperature: number;
+  /** Highest target the fitted heater can hold, in °C; null when there is no heater. */
+  max_target_temperature: number | null;
   /** 0 = none, 1–2 */
   air_pump_level: number;
   light_on: boolean;

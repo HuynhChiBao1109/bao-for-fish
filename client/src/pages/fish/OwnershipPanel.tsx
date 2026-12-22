@@ -59,9 +59,13 @@ export default function OwnershipPanel({ fish }: { fish: Fish }) {
     return (
       <Panel title="Ownership" aside={<Tag tone="warn">{chainLabel.pending}</Tag>}>
         <p>A mint was started for {fish.name}, but the transaction has not been confirmed yet. Until it is, the fish stays in the game database.</p>
-        <div className={styles.panelAction}>
-          <ButtonLink to={wallet}>Finish minting</ButtonLink>
-        </div>
+        {chain?.enabled ? (
+          <div className={styles.panelAction}>
+            <ButtonLink to={wallet}>Finish minting</ButtonLink>
+          </div>
+        ) : (
+          <p>Minting is switched off on this server right now, so the mint cannot be finished yet.</p>
+        )}
       </Panel>
     );
   }

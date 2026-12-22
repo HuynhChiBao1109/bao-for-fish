@@ -103,7 +103,7 @@ export default function EquipmentPanel({ tank, shop, temperatureRange }: Equipme
           {equipment.heater_level > 0 ? (
             <>
               {heater && <p>{heater.item.description}</p>}
-              <HeaterControl target={equipment.target_temperature} range={temperatureRange} />
+              <HeaterControl target={equipment.target_temperature} limit={equipment.max_target_temperature} range={temperatureRange} />
               <UpgradeLink shop={shop} kind="heater" level={equipment.heater_level} verb="Upgrade to" />
             </>
           ) : (

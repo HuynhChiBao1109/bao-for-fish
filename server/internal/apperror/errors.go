@@ -79,6 +79,18 @@ var (
 		"There are no finished tasks to claim yet.")
 	ErrChainDisabled = define("CHAIN_DISABLED", http.StatusServiceUnavailable,
 		"Minting is switched off on this server.")
+	ErrChainUnavailable = define("CHAIN_UNAVAILABLE", http.StatusBadGateway,
+		"The blockchain could not be reached, so nothing was changed. Try again in a moment.")
+	ErrAlreadyMinted = define("ALREADY_MINTED", http.StatusConflict,
+		"This fish is already an NFT.")
+	ErrTxNotConfirmed = define("TX_NOT_CONFIRMED", http.StatusConflict,
+		"The transaction is not in a block yet. Wait a few seconds and check again.")
+	ErrTxFailed = define("TX_FAILED", http.StatusConflict,
+		"The transaction was mined but the contract refused it, so nothing was minted. Start the mint again.")
+	ErrMintMismatch = define("MINT_MISMATCH", http.StatusConflict,
+		"That transaction did not mint this fish to your wallet.")
+	ErrTooManyTokens = define("TOO_MANY_TOKENS", http.StatusConflict,
+		"This wallet holds more fish NFTs than the game can check in one go.")
 	ErrInternal = define("INTERNAL_ERROR", http.StatusInternalServerError,
 		"Something went wrong on the server. Try again in a moment.")
 )

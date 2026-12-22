@@ -10,7 +10,8 @@
 import { create } from "zustand";
 
 import * as api from "../../api/client";
-import type { MintVoucherResult } from "../../api/types";
+import { ApiError } from "../../api/client";
+import type { Mutation, MintVoucherResult } from "../../api/types";
 import { mintFish, WalletError } from "../../chain/wallet";
 import { useGame } from "../../state/store";
 import { clearPendingTx, savePendingTx } from "./pendingMints";
@@ -94,6 +95,31 @@ function voucherExpired(mint: MintVoucherResult): boolean {
   return Number(mint.voucher.deadline) * 1000 <= Date.now() + 30_000;
 }
 
+/**
+ * The wallet and the server may read the chain through different nodes, so the
+ * server can be a block behind the wallet. "Not in a block yet" is worth a few
+ * more tries; every other answer is final.
+ */
+const CONFIRM_ATTEMPTS = 6;
+const CONFIRM_PAUSE_MS = 2500;
+
+async function confirmWithPatience(fishId: number, txHash: string): Promise<Mutation> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await api.confirmMint(fishId, txHash);
+    } catch (failure) {
+      const waiting = failure instanceof ApiError && failure.code === "TX_NOT_CONFIRMED";
+      if (!waiting || attempt >= CONFIRM_ATTEMPTS) throw failure;
+      await new Promise((resolve) => setTimeout(resolve, CONFIRM_PAUSE_MS));
+    }
+  }
+}
+
+/** The transaction can never mint this fish: it reverted, or it minted something else. */
+function isDeadTransaction(failure: unknown): boolean {
+  return failure instanceof ApiError && (failure.code === "TX_FAILED" || failure.code === "MINT_MISMATCH");
+}
+
 export const useMintFlow = create<MintFlowStore>((set, get) => ({
   flows: {},
 
@@ -169,15 +195,22 @@ async function run(fishId: number, from: MintStep, resumeTx?: string) {
 
   patch({ phase: "verifying", failedStep: null, error: "", rejected: false, txHash });
   let reason = "";
+  let dead = false;
   const result = await useGame.getState().act(`mint:${fishId}`, async () => {
     try {
-      return await api.confirmMint(fishId, txHash);
+      return await confirmWithPatience(fishId, txHash);
     } catch (failure) {
       reason = errorText(failure, "");
+      dead = isDeadTransaction(failure);
       throw failure;
     }
   });
   if (!result) {
+    if (dead) {
+      // Verifying this hash again cannot succeed, so "Try again" starts from a fresh voucher.
+      clearPendingTx(fishId);
+      patch({ txHash: "" });
+    }
     fail(3, reason || "Another action was still running, so the mint was not verified yet.");
     return;
   }

@@ -34,6 +34,9 @@ type FishChain struct {
 	ChainID         int64   `json:"chain_id"`
 	MintTxHash      string  `json:"mint_tx_hash"`
 	MintedAt        *string `json:"minted_at"`
+	// MintDeadline is when the latest mint voucher of a pending fish
+	// expires; null for every other fish.
+	MintDeadline *string `json:"mint_deadline"`
 }
 
 type Fish struct {
@@ -389,4 +392,24 @@ type ChainConfig struct {
 	RPCURL          string `json:"rpc_url"`
 	ExplorerURL     string `json:"explorer_url"`
 	ContractAddress string `json:"contract_address"`
+}
+
+// MintVoucher is the EIP-712 MintVoucher the minter key signed. The uint256
+// values are decimal strings: a JSON number cannot hold 256 bits.
+type MintVoucher struct {
+	// To is the keeper's wallet, lower case.
+	To      string `json:"to"`
+	TokenID string `json:"token_id"`
+	Genes   string `json:"genes"`
+	// Deadline is in Unix seconds.
+	Deadline string `json:"deadline"`
+}
+
+// MintVoucherResult is everything a wallet needs to call mintWithVoucher.
+type MintVoucherResult struct {
+	Voucher MintVoucher `json:"voucher"`
+	// Signature is 0x + 130 hex characters: r, s, v.
+	Signature       string `json:"signature"`
+	ContractAddress string `json:"contract_address"`
+	ChainID         int64  `json:"chain_id"`
 }
