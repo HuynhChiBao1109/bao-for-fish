@@ -196,6 +196,9 @@ func (n *looseInt) UnmarshalJSON(raw []byte) error {
 // ErrResponseTooLarge for an oversized body, and an error wrapping the
 // context's error when the request was cancelled or timed out.
 func (c *RPCClient) Call(ctx context.Context, result any, method string, params ...any) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("chain: rpc %s: %w", method, err)
+	}
 	if params == nil {
 		params = []any{}
 	}

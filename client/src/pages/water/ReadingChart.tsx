@@ -14,7 +14,7 @@ import type { WaterRange, WaterReading } from "../../api/types";
 import { formatDateTime } from "../../lib/format";
 import { formatParam, rangeTone } from "../../lib/water";
 import { sourceLabel, unitSuffix, verdictWords } from "./advice";
-import { longGapThreshold, nearestIndex, timeTicks, valueDomain, valueTicks } from "./chartScale";
+import { lineCrossesBox, longGapThreshold, nearestIndex, timeTicks, valueDomain, valueTicks } from "./chartScale";
 import SourceMark from "./SourceMark";
 import { useElementWidth } from "./useElementWidth";
 import styles from "./chart.module.css";
@@ -97,9 +97,21 @@ export default function ReadingChart({ readings, range, periodLabel, stale = fal
   const zones = zonesOf(range, low, high);
   const ideal = zones.find((zone) => zone.zone === "good");
 
-  const limits: Array<{ value: number; side: "above" | "below" }> = [];
-  if (range.warn_max > range.ideal_max && range.warn_max < high) limits.push({ value: range.warn_max, side: "above" });
-  if (range.warn_min < range.ideal_min && range.warn_min > low) limits.push({ value: range.warn_min, side: "below" });
+  const limitSides: Array<{ value: number; side: "above" | "below" }> = [];
+  if (range.warn_max > range.ideal_max && range.warn_max < high) limitSides.push({ value: range.warn_max, side: "above" });
+  if (range.warn_min < range.ideal_min && range.warn_min > low) limitSides.push({ value: range.warn_min, side: "below" });
+
+  // Each limit is named on its line, at whichever end the series leaves clear.
+  const pixels = points.map((point) => [x(point.time), y(point.value)] as const);
+  const limits = limitSides.map((limit) => {
+    const text = `Danger ${limit.side} ${trim(limit.value)}${unit}`;
+    const labelWidth = text.length * 6.6 + 10;
+    const baseline = y(limit.value) + (limit.side === "above" ? -6 : 15);
+    const band = { top: baseline - 13, bottom: baseline + 4 };
+    const atEnd = lineCrossesBox(pixels, { left: plotRight - 6 - labelWidth, right: plotRight, ...band });
+    const atStart = lineCrossesBox(pixels, { left: margin.left, right: margin.left + 12 + labelWidth, ...band });
+    return { ...limit, text, baseline, anchor: atEnd && !atStart ? ("start" as const) : ("end" as const) };
+  });
 
   // The line: solid through regular readings, faint across long gaps.
   const gapLimit = longGapThreshold(times);
@@ -235,9 +247,13 @@ export default function ReadingChart({ readings, range, periodLabel, stale = fal
                 <line className={styles.limit} x1={margin.left} x2={plotRight} y1={y(limit.value)} y2={y(limit.value)} />
                 {/* On a narrow plot the label would sit on the line; the key carries the number instead. */}
                 {!narrow && (
-                  <text className={`${styles.limitLabel} num`} x={plotRight - 6} y={y(limit.value) + (limit.side === "above" ? -6 : 15)} textAnchor="end">
-                    Danger {limit.side} {trim(limit.value)}
-                    {unit}
+                  <text
+                    className={`${styles.limitLabel} num`}
+                    x={limit.anchor === "end" ? plotRight - 6 : margin.left + 12}
+                    y={limit.baseline}
+                    textAnchor={limit.anchor}
+                  >
+                    {limit.text}
                   </text>
                 )}
               </g>

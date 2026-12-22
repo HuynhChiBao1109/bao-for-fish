@@ -55,6 +55,9 @@ type setup struct {
 	rolls   sim.Source
 	chain   config.ChainSetting
 	origins []string
+	// before runs on the empty database, before the migration: the place to
+	// build the tables and rows of an older version.
+	before func(db *gorm.DB)
 }
 
 // harness is the whole API on an in-memory database with a clock the test
@@ -84,6 +87,9 @@ func newHarness(t *testing.T, changes ...func(*setup)) *harness {
 
 	clk := clock.NewFake(testStart)
 	db := openTestDB(t, clk)
+	if cfg.before != nil {
+		cfg.before(db)
+	}
 	if err := database.Migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -325,6 +331,37 @@ func (h *harness) setPlayer(playerID uint, values map[string]any) {
 	}
 }
 
+func (h *harness) setItem(playerID uint, code string, units int) {
+	h.t.Helper()
+	result := h.db.Model(&model.InventoryItem{}).Where("player_id = ? AND item_code = ?", playerID, code).Update("quantity", units)
+	if result.Error != nil {
+		h.t.Fatalf("update item %s of %d: %v", code, playerID, result.Error)
+	}
+	if result.RowsAffected == 0 {
+		if err := h.db.Create(&model.InventoryItem{PlayerID: playerID, ItemCode: code, Quantity: units}).Error; err != nil {
+			h.t.Fatalf("create item %s of %d: %v", code, playerID, err)
+		}
+	}
+}
+
+// addFish puts another fish in a keeper's tank: a copy of one they own, with
+// its own name and whatever else the scene needs.
+func (h *harness) addFish(like uint, name string, values map[string]any) uint {
+	h.t.Helper()
+	fish := h.fishRow(like)
+	fish.ID = 0
+	fish.Name = name
+	fish.Serial = fmt.Sprintf("test-%s-%d", name, h.clock.Now().UnixNano())
+	fish.ListingID = nil
+	if err := h.db.Create(fish).Error; err != nil {
+		h.t.Fatalf("add fish %s: %v", name, err)
+	}
+	if len(values) > 0 {
+		h.setFish(fish.ID, values)
+	}
+	return fish.ID
+}
+
 // ---------------------------------------------------------------------------
 // Reading snapshots
 // ---------------------------------------------------------------------------
@@ -386,6 +423,16 @@ func agendaKinds(snapshot dto.GameSnapshot) []string {
 		kinds = append(kinds, item.Kind+":"+item.Severity)
 	}
 	return kinds
+}
+
+// hasText reports whether any of the sentences contains the fragment.
+func hasText(sentences []string, fragment string) bool {
+	for _, sentence := range sentences {
+		if strings.Contains(sentence, fragment) {
+			return true
+		}
+	}
+	return false
 }
 
 func contains(list []string, value string) bool {
