@@ -84,7 +84,7 @@ export default function Incubator() {
 
       {tankFull && eggs.length > 0 && (
         <p className={styles.caution} role="status">
-          The display tank is full, so a fry has nowhere to go. Move a fish to quarantine or list one from <Link to="/fish">your fish</Link>, or fit a larger tank from <Link to="/supplies">supplies</Link>, before you hatch.
+          The display tank is full, so a fry has nowhere to go. Before you hatch, move one of <Link to="/fish">your fish</Link> to quarantine or list it for sale, or fit a larger tank from <Link to="/supplies">supplies</Link>.
         </p>
       )}
 

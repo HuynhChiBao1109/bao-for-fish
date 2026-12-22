@@ -36,7 +36,7 @@ export default function CareConsole({ fish, tankHasRoom, quarantineHasRoom, onFe
   if (!fish) {
     return (
       <section ref={ref} className={styles.console} tabIndex={-1} aria-labelledby={headingId}>
-        <h2 id={headingId}>No fish selected</h2>
+        <h2 id={headingId}>No fish yet</h2>
         <p className={styles.sentence}>Once a fish lives in your tank you can feed it, play with it and treat it from here.</p>
       </section>
     );

@@ -62,55 +62,59 @@ export default function StockPanel({ stock, shop, className }: StockPanelProps) 
 
   return (
     <Panel as="aside" title="Your stock" className={className}>
-      <section className={styles.stockGroup}>
-        <header className={styles.stockHead}>
-          <h3>Food</h3>
-          <span className="num">{total({ category: "food" }, stock.foodPortions)}</span>
-        </header>
-        {stock.foods.length > 0 ? (
-          <ul className={styles.stockList}>
-            {stock.foods.map((line) => (
-              <Line key={line.item.code} line={line} entry={find(line.item.code)} flag />
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.stockEmpty} data-tone="bad">
-            You have no food. Buy some from the food shelf before the fish get hungry.
-          </p>
-        )}
-      </section>
-
-      <section className={styles.stockGroup}>
-        <header className={styles.stockHead}>
-          <h3>Medicine</h3>
-          <span className="num">{total({ category: "medicine" }, stock.medicineDoses)}</span>
-        </header>
-        {stock.needs.map((need) => {
-          const medicine = find(need.disease.medicine_code);
-          // Until the shop has loaded the medicine has no name to show.
-          const name = medicine?.item.name;
-          const doses = countText({ category: "medicine" }, need.held);
-          return (
-            <div key={need.disease.code} className={styles.stockNeed}>
-              <p>
-                {needSentence(need)}, and you hold{" "}
-                {need.held === 0 ? (name ? `no ${name}` : "no medicine for it") : name ? `only ${doses} of ${name}` : `only ${doses} of the medicine for it`}.
+      <div className={styles.stockBox}>
+        <div className={styles.stockGroups}>
+          <section className={styles.stockGroup}>
+            <header className={styles.stockHead}>
+              <h3>Food</h3>
+              <span className="num">{total({ category: "food" }, stock.foodPortions)}</span>
+            </header>
+            {stock.foods.length > 0 ? (
+              <ul className={styles.stockList}>
+                {stock.foods.map((line) => (
+                  <Line key={line.item.code} line={line} entry={find(line.item.code)} flag />
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.stockEmpty} data-tone="bad">
+                You have no food. Buy some from the food shelf before the fish get hungry.
               </p>
-              <Restock entry={medicine} />
-            </div>
-          );
-        })}
-        {stock.medicines.length > 0 ? (
-          <ul className={styles.stockList}>
-            {stock.medicines.map((line) => (
-              // A sick fish already asks for its medicine above; the rest is not urgent.
-              <Line key={line.item.code} line={line} flag={false} />
-            ))}
-          </ul>
-        ) : (
-          stock.needs.length === 0 && <p className={styles.stockEmpty}>None in stock. No fish is sick, so there is nothing to treat right now.</p>
-        )}
-      </section>
+            )}
+          </section>
+
+          <section className={styles.stockGroup}>
+            <header className={styles.stockHead}>
+              <h3>Medicine</h3>
+              <span className="num">{total({ category: "medicine" }, stock.medicineDoses)}</span>
+            </header>
+            {stock.needs.map((need) => {
+              const medicine = find(need.disease.medicine_code);
+              // Until the shop has loaded the medicine has no name to show.
+              const name = medicine?.item.name;
+              const doses = countText({ category: "medicine" }, need.held);
+              return (
+                <div key={need.disease.code} className={styles.stockNeed}>
+                  <p>
+                    {needSentence(need)}, and you hold{" "}
+                    {need.held === 0 ? (name ? `no ${name}` : "no medicine for it") : name ? `only ${doses} of ${name}` : `only ${doses} of the medicine for it`}.
+                  </p>
+                  <Restock entry={medicine} />
+                </div>
+              );
+            })}
+            {stock.medicines.length > 0 ? (
+              <ul className={styles.stockList}>
+                {stock.medicines.map((line) => (
+                  // A sick fish already asks for its medicine above; the rest is not urgent.
+                  <Line key={line.item.code} line={line} flag={false} />
+                ))}
+              </ul>
+            ) : (
+              stock.needs.length === 0 && <p className={styles.stockEmpty}>None in stock. No fish is sick, so there is nothing to treat right now.</p>
+            )}
+          </section>
+        </div>
+      </div>
     </Panel>
   );
 }

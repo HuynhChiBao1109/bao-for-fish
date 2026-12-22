@@ -37,7 +37,7 @@ export default function CarePanel({ tank, focus }: CarePanelProps) {
       <ul className={styles.care}>
         <li className={styles.careRow}>
           <div className={styles.careText}>
-            <p>{water.last_test_at ? `Last tested ${timeAgo(water.last_test_at, now)}.` : "Not tested yet."}</p>
+            <p>{water.last_test_at ? `Tested ${timeAgo(water.last_test_at, now)}.` : "Not tested yet."}</p>
             <p>Adds a reading to the water log.</p>
           </div>
           <Button
@@ -54,7 +54,7 @@ export default function CarePanel({ tank, focus }: CarePanelProps) {
 
         <li className={styles.careRow}>
           <div className={styles.careText}>
-            <p>{water.last_change_at ? `Last changed ${timeAgo(water.last_change_at, now)}.` : "Not changed yet."}</p>
+            <p>{water.last_change_at ? `Changed ${timeAgo(water.last_change_at, now)}.` : "Not changed yet."}</p>
             <p>Dilutes waste and clears the water.</p>
           </div>
           <Button

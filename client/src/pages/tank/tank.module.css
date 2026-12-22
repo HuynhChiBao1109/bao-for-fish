@@ -588,7 +588,14 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  /* Hide the options as they scroll under the preview. */
+}
+
+/* Hide the options as they scroll under the preview, including the strip of padding above it. */
+.decorPreview::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--s-3) * -1) 0 calc(var(--s-3) * -1);
+  z-index: -1;
   background: var(--reef);
 }
 
@@ -631,6 +638,7 @@
 }
 
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);

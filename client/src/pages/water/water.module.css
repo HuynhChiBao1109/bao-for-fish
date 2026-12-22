@@ -208,16 +208,19 @@
   --node-top: calc(var(--s-2) + 6px);
 }
 
-@container (min-width: 700px) {
+/* Medium: name, value and gauge on one line, the verdict under the gauge. */
+@container (min-width: 520px) {
   .reading {
-    grid-template-columns: 128px 104px minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-areas: "name value gauge note";
+    grid-template-columns: 128px 104px minmax(0, 1fr);
+    grid-template-areas:
+      "name value gauge"
+      ". . note";
     align-items: start;
-    gap: var(--s-5);
+    gap: var(--s-2) var(--s-5);
   }
 
   .cycleRows .reading {
-    grid-template-columns: calc(128px - var(--cycle-inset)) 104px minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: calc(128px - var(--cycle-inset)) 104px minmax(0, 1fr);
   }
 
   /* Numbers share a right edge, units share a left edge. */
@@ -236,6 +239,19 @@
 
   .readingGauge {
     margin-top: 7px;
+  }
+}
+
+/* Wide: one line per reading, like a lab sheet. */
+@container (min-width: 700px) {
+  .reading {
+    grid-template-columns: 128px 104px minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-areas: "name value gauge note";
+    gap: var(--s-5);
+  }
+
+  .cycleRows .reading {
+    grid-template-columns: calc(128px - var(--cycle-inset)) 104px minmax(0, 1fr) minmax(0, 1.2fr);
   }
 
   .readingNote {

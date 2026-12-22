@@ -134,4 +134,5 @@ function ParentSlot({ label, fish, onPick, onClear }: { label: "first" | "second
 function adultsSentence(adults: number, growing: number): string {
   const have = adults === 0 ? "None of your fish is an adult yet." : "You have 1 adult fish.";
   if (growing === 0) return have;
-  return `${have} ${growing === 1 ? "1 more is" : `${growing} more are`} still growing
+  return `${have} ${growing === 1 ? "1 more is" : `${growing} more are`} still growing.`;
+}

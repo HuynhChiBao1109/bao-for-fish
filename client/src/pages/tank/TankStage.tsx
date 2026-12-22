@@ -89,11 +89,12 @@ export default function TankStage({ tank, fish, selectedId = null, onSelect, cue
     <div
       ref={stageRef}
       className={styles.stage}
+      role="group"
+      aria-label={preview ? "Preview of the tank" : "Display tank"}
       data-light={light}
       data-plants={plants}
       data-lit={equipment.light_on}
       data-preview={preview}
-      data-ready={scale > 0}
       style={{ "--u": `${scale.toFixed(4)}px`, "--murk": murk.toFixed(3) } as CSSProperties}
     >
       <div className={styles.sceneBox}>

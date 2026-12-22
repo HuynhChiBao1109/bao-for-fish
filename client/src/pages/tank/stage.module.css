@@ -495,7 +495,7 @@
 }
 
 .stage[data-lit="false"] .dim {
-  opacity: 0.68;
+  opacity: 0.62;
 }
 
 /* ------------------------------------------------------------ Surface, glass */
@@ -530,9 +530,11 @@
 }
 
 /* --------------------------------------------------------------------- Fish */
+/* Its own stacking context: the fish sort among themselves by depth, yet all stay behind the near plants. */
 .fishLayer {
   position: absolute;
   inset: 0;
+  z-index: 0;
 }
 
 .pellets {

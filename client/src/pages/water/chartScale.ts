@@ -130,3 +130,29 @@ export function longGapThreshold(times: ReadonlyArray<number>): number {
   const median = gaps[Math.floor(gaps.length / 2)];
   return Math.max(4 * median, 6 * HOUR);
 }
+
+/**
+ * Whether the drawn line passes through a pixel box. Used to keep an inline
+ * label off the series: `pixels` are the plotted points, left to right.
+ */
+export function lineCrossesBox(
+  pixels: ReadonlyArray<readonly [number, number]>,
+  box: { left: number; right: number; top: number; bottom: number },
+): boolean {
+  if (pixels.length === 1) {
+    const [px, py] = pixels[0];
+    return px >= box.left && px <= box.right && py >= box.top && py <= box.bottom;
+  }
+  for (let index = 1; index < pixels.length; index += 1) {
+    const [x0, y0] = pixels[index - 1];
+    const [x1, y1] = pixels[index];
+    if (x1 < box.left || x0 > box.right) continue;
+    // Clip the segment to the box's horizontal extent, then compare heights.
+    const vertical = x1 === x0;
+    const at = (px: number) => y0 + ((px - x0) / (x1 - x0)) * (y1 - y0);
+    const from = vertical ? y0 : at(Math.max(x0, box.left));
+    const to = vertical ? y1 : at(Math.min(x1, box.right));
+    if (Math.max(from, to) >= box.top && Math.min(from, to) <= box.bottom) return true;
+  }
+  return false;
+}
