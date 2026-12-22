@@ -458,9 +458,23 @@ func TestScoreAndStatus(t *testing.T) {
 	// Six perfect parameters and one at 60: 0.4 × 660/7 + 0.6 × 60.
 	near(t, "score with one warning", Score(warn), 0.4*660.0/7+0.6*60, 1e-9)
 
+	// Past the warn limit a parameter loses its last 60 points over the same
+	// width as the caution band: ammonia is at 0 from 0.75 ppm.
+	near(t, "param score halfway into danger", ParamScore(RangeFor("ammonia"), 0.625), 30, 1e-9)
+	near(t, "param score deep in danger", ParamScore(RangeFor("ammonia"), 0.75), 0, 1e-9)
+	near(t, "param score at the end of the gauge", ParamScore(RangeFor("ammonia"), RangeFor("ammonia").ScaleMax), 0, 1e-9)
+	near(t, "cold water", ParamScore(RangeFor("temperature"), 21), 30, 1e-9)
+	near(t, "thin air", ParamScore(RangeFor("oxygen"), 60), 0, 1e-9)
 	toxic := ideal
-	toxic.Ammonia = RangeFor("ammonia").ScaleMax
-	near(t, "param score at the end of the gauge", ParamScore(RangeFor("ammonia"), toxic.Ammonia), 0, 1e-9)
+	toxic.Ammonia = 0.75
+	if got := Status(Score(toxic)); got != StatusToxic {
+		t.Fatalf("0.75 ppm of ammonia is %s (score %.1f), want toxic", got, Score(toxic))
+	}
+	poor := ideal
+	poor.Ammonia = 0.65
+	if got := Status(Score(poor)); got != StatusPoor {
+		t.Fatalf("0.65 ppm of ammonia is %s (score %.1f), want poor", got, Score(poor))
+	}
 
 	for score, want := range map[float64]string{95: StatusPristine, 90: StatusPristine, 80: StatusGood, 60: StatusFair, 40: StatusPoor, 10: StatusToxic} {
 		if got := Status(score); got != want {

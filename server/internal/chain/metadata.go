@@ -193,8 +193,8 @@ func baseURL(raw string) (string, bool) {
 
 // cleanText makes untrusted text safe to show: valid UTF-8, no control or
 // invisible formatting characters (which could reorder or hide text), single
-// spaces, and at most limit characters. Escaping for JSON or XML is a
-// separate step.
+// spaces, and at most limit characters (limit must be at least 1; longer text
+// ends in "…"). Escaping for JSON or XML is a separate step.
 func cleanText(text string, limit int) string {
 	text = strings.ToValidUTF8(text, "")
 	out := make([]rune, 0, limit)
@@ -226,8 +226,11 @@ func cleanText(text string, limit int) string {
 		pendingSpace = false
 		out = append(out, r)
 	}
-	if truncated && len(out) > 0 {
-		out[len(out)-1] = '…'
+	if truncated {
+		if len(out) >= limit {
+			out = out[:limit-1]
+		}
+		out = append(out, '…')
 	}
 	return string(out)
 }

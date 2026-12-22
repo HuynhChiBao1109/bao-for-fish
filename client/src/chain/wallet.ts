@@ -24,7 +24,20 @@ export const BAO_FISH_ABI = [
   "function tokenURI(uint256 tokenId) view returns (string)",
   "function balanceOf(address owner) view returns (uint256)",
   "event FishMinted(address indexed to, uint256 indexed tokenId, uint256 genes)",
+  // Listed so a rejected mint can be explained by name instead of raw bytes.
+  "error VoucherExpired()",
+  "error InvalidSigner()",
+  "error ERC721InvalidSender(address sender)",
+  "error ERC721InvalidReceiver(address receiver)",
 ] as const;
+
+/** Why the contract refused a mint, in the keeper's words. Keys are the contract's error names. */
+const MINT_REVERTS: Record<string, string> = {
+  VoucherExpired: "The mint permit expired before the transaction went through. Start the mint again to get a fresh one.",
+  InvalidSigner: "The contract did not accept the game's signature. The server and the contract are set up for different networks or keys.",
+  ERC721InvalidSender: "This fish is already minted. Check on-chain ownership to update your tank.",
+  ERC721InvalidReceiver: "This wallet address cannot receive the fish. Use a regular wallet account.",
+};
 
 export class WalletError extends Error {
   code: "NO_WALLET" | "REJECTED" | "WRONG_NETWORK" | "FAILED";
@@ -55,10 +68,21 @@ function requireProvider(): Eip1193Provider {
 /** Wallets reject with code 4001 when the person closes the prompt. */
 function toWalletError(error: unknown, fallback: string): WalletError {
   if (error instanceof WalletError) return error;
-  const raw = error as { code?: number | string; shortMessage?: string; message?: string; info?: { error?: { code?: number } } };
+  const raw = error as {
+    code?: number | string;
+    shortMessage?: string;
+    message?: string;
+    info?: { error?: { code?: number } };
+    revert?: { name?: string } | null;
+  };
   const code = raw?.code ?? raw?.info?.error?.code;
   if (code === 4001 || code === "ACTION_REJECTED") {
     return new WalletError("You closed the wallet prompt, so nothing was sent.", "REJECTED");
+  }
+  const revert = raw?.revert?.name ? MINT_REVERTS[raw.revert.name] : undefined;
+  if (revert) return new WalletError(revert, "FAILED");
+  if (code === "INSUFFICIENT_FUNDS") {
+    return new WalletError("This wallet does not hold enough of the network's coin to pay the fee.", "FAILED");
   }
   return new WalletError(raw?.shortMessage ?? raw?.message ?? fallback, "FAILED");
 }
@@ -145,6 +169,8 @@ export async function ensureChain(config: ChainConfig): Promise<void> {
  * Send the mint transaction for a server-signed voucher and wait until it is
  * included in a block. The keeper's wallet pays the gas.
  * `onSubmitted` fires as soon as the wallet has broadcast the transaction.
+ * Resolves with the hash of the transaction that was actually mined, which
+ * differs from the submitted one when the keeper speeds it up in the wallet.
  */
 export async function mintFish(
   config: ChainConfig,
@@ -165,11 +191,32 @@ export async function mintFish(
     };
     const tx = await contract.mintWithVoucher(voucher, mint.signature);
     onSubmitted?.(tx.hash as string);
-    const receipt = await tx.wait();
+    const receipt = await waitForMint(tx);
     if (!receipt || receipt.status !== 1) throw new WalletError("The mint transaction was reverted by the network.", "FAILED");
-    return tx.hash as string;
+    return receipt.hash;
   } catch (error) {
     throw toWalletError(error, "The mint transaction failed.");
+  }
+}
+
+interface MinedReceipt {
+  hash: string;
+  status: number | null;
+}
+
+/**
+ * Wait for a submitted transaction. A keeper can "speed up" a slow transaction
+ * in the wallet: the same call is then mined under a new hash, which ethers
+ * reports as a TRANSACTION_REPLACED error carrying the receipt that counts.
+ */
+async function waitForMint(tx: { wait: () => Promise<MinedReceipt | null> }): Promise<MinedReceipt | null> {
+  try {
+    return await tx.wait();
+  } catch (error) {
+    const replaced = error as { code?: string; reason?: string; receipt?: MinedReceipt | null };
+    if (replaced?.code !== "TRANSACTION_REPLACED") throw error;
+    if (replaced.reason === "repriced" && replaced.receipt) return replaced.receipt;
+    throw new WalletError("The mint transaction was cancelled or replaced in the wallet, so nothing was minted.", "FAILED");
   }
 }
 

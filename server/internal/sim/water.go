@@ -69,7 +69,9 @@ func (w Water) Value(param string) float64 {
 }
 
 // ParamScore rates one value: 100 inside the ideal band, 60 at the warn
-// limit, 0 at the end of the gauge.
+// limit, and 0 once the value is as far past the warn limit as the warn limit
+// is from the ideal band (or at the end of the gauge, if that comes first).
+// Ammonia, for example, scores 100 up to 0.25 ppm, 60 at 0.5 and 0 from 0.75.
 func ParamScore(r Range, value float64) float64 {
 	switch {
 	case value >= r.IdealMin && value <= r.IdealMax:
@@ -82,16 +84,21 @@ func ParamScore(r Range, value float64) float64 {
 }
 
 // sideScore scores a distance outside the ideal band. cautionSpan is the
-// width between ideal and warn, dangerSpan between warn and the scale end.
-func sideScore(distance, cautionSpan, dangerSpan float64) float64 {
+// width between ideal and warn, gaugeSpan between warn and the scale end.
+// Past the warn limit the score drops to zero over that same width again, so
+// a reading well inside the danger zone cannot pass for fair water.
+func sideScore(distance, cautionSpan, gaugeSpan float64) float64 {
 	if cautionSpan > 0 && distance <= cautionSpan {
 		return 100 - 40*distance/cautionSpan
 	}
-	beyond := distance - cautionSpan
+	dangerSpan := gaugeSpan
+	if cautionSpan > 0 && cautionSpan < dangerSpan {
+		dangerSpan = cautionSpan
+	}
 	if dangerSpan <= 0 {
 		return 0
 	}
-	return clamp(60-60*beyond/dangerSpan, 0, 60)
+	return clamp(60-60*(distance-cautionSpan)/dangerSpan, 0, 60)
 }
 
 // Score combines every parameter into 0–100. The worst parameter weighs more
