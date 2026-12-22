@@ -145,10 +145,11 @@ export class Rig {
     this.key.intensity = 3.1 * this.power * lit * (1 - murk * 0.35);
     this.hemi.color.copy(state.top).lerp(this.scratch.set(0xffffff), 0.35);
     this.hemi.groundColor.copy(state.mid).lerp(SAND, 0.4 * lit);
-    this.hemi.intensity = 0.16 + 1.05 * this.power * lit;
+    // With the lamp off only the room's glow is left: enough to tell one fish from another, never enough to out-shine the plants.
+    this.hemi.intensity = 0.075 + 1.135 * this.power * lit;
     this.fill.color.copy(state.top).lerp(this.scratch.set(0xffffff), 0.55);
-    this.fill.intensity = 0.1 + 0.5 * lit;
-    this.scene.environmentIntensity = 0.06 + 0.8 * this.power * lit;
+    this.fill.intensity = 0.045 + 0.555 * lit;
+    this.scene.environmentIntensity = 0.02 + 0.84 * this.power * lit;
   }
 
   dispose() {

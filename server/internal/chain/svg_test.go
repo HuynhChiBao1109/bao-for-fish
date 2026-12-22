@@ -332,8 +332,9 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 						"fins fade":          `<linearGradient id="bf-up" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e6dc4" stop-opacity="0.97"/><stop offset="0.4" stop-color="#7fbcff" stop-opacity="0.9"/><stop offset="1" stop-color="#add4ff" stop-opacity="0.68"/></linearGradient>`,
 						"inner tail fades":   `<linearGradient id="bf-core" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff4d6" stop-opacity="0.5"/>`,
 						"a deep back":        `<linearGradient id="bf-form" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9352a" stop-opacity="0.82"/>`,
-						"rim of the eye":     `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*1.06) + `" fill="#0a2731"/>`,
-						"white of the eye":   `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*0.97) + `" fill="#f4f8f5"/>`,
+						"rim of the eye":     `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*1.05) + `" fill="#0a2731"/>`,
+						"iris of the eye":    `<circle cx="` + num(shape.Eye[0]) + `" cy="` + num(shape.Eye[1]) + `" r="` + fixed1(shape.Eye[2]*0.96) + `" fill="url(#bf-iris)"/>`,
+						"gold of the iris":   `<linearGradient id="bf-iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7eecb"/><stop offset="1" stop-color="#cfa64e"/></linearGradient>`,
 						"adult-size sprite":  `<g transform="translate(300 266) scale(2.7) translate(-100 -60)">`,
 						"pattern is clipped": `<g clip-path="url(#bf-body)">`,
 					}
@@ -349,14 +350,14 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 					// Element counts pin the pattern logic of FishSprite.tsx.
 					want := map[string]int{
 						// clip; tail, inner tail, tail rays; dorsal, ventral, fin rays; body,
-						// scales, form, gloss, face; pectoral fin and its rays
-						"path":           14 + whiskers,
-						"circle":         6 + 6, // bubbles, eye
+						// scales, form, gloss, gill, mouth; pectoral fin and its rays
+						"path":           15 + whiskers,
+						"circle":         6 + 5, // bubbles, eye
 						"ellipse":        0,
 						"rect":           3,     // water, light, caption shade
-						"linearGradient": 2 + 5, // water, caption shade; tail, inner tail, two fin fades, form
+						"linearGradient": 2 + 6, // water, caption shade; tail, inner tail, two fin fades, form, iris
 						"radialGradient": 1 + 1, // lamp light; gloss
-						"stop":           3 + 2 + 2 + 3*3 + 2 + 5 + 3,
+						"stop":           3 + 2 + 2 + 3*3 + 2 + 5 + 3 + 2,
 						"clipPath":       1,
 						"text":           4, // rarity, token id, name, species
 						"title":          1,
@@ -391,11 +392,10 @@ func TestSVGDrawsEveryCombination(t *testing.T) {
 						}
 					}
 					if shimmer {
-						want["path"]++ // glints
-						want["rect"]++ // sheen
+						want["path"] += 2 // sheen, glints
 						want["linearGradient"]++
 						want["stop"] += 8
-						if !strings.Contains(text, `<linearGradient id="bf-sheen" x1="`) || !strings.Contains(text, `fill="url(#bf-sheen)"/>`) {
+						if !strings.Contains(text, `<linearGradient id="bf-sheen" x1="`) || !strings.Contains(text, `<path d="`+shape.Body+`" fill="url(#bf-sheen)"/>`) {
 							t.Errorf("%s: the shimmer is missing", name)
 						}
 					}

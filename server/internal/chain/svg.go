@@ -146,6 +146,10 @@ func writeFishDefs(b *strings.Builder, fish Fish, shape fishShape) {
 		`<stop offset="0" stop-color="#ffffff" stop-opacity="0.64"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.26"/>` +
 		`<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>` +
 		`</radialGradient>`)
+	// The iris: pale gold metal, lighter at the top.
+	b.WriteString(`<linearGradient id="bf-iris" x1="0" y1="0" x2="0" y2="1">` +
+		`<stop offset="0" stop-color="` + eyeIrisTop + `"/><stop offset="1" stop-color="` + eyeIrisBottom + `"/>` +
+		`</linearGradient>`)
 
 	switch fish.Pattern {
 	case "stripes":
@@ -222,25 +226,25 @@ func writeFish(b *strings.Builder, fish Fish, shape fishShape) {
 	b.WriteString(`<path d="` + art.scales + `" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="0.5"/>`)
 	b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-form)"/>`)
 	b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-gloss)"/>`)
+	// The gill cover and the mouth.
+	b.WriteString(`<path d="` + art.gill + `" fill="none" stroke="` + back + `" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round"/>`)
+	b.WriteString(`<path d="` + art.mouth + `" fill="none" stroke="` + back + `" stroke-opacity="0.5" stroke-width="1.2" stroke-linecap="round"/>`)
+	b.WriteString(`</g>`)
+	// The sheen and its glints lie over the whole body.
 	if fish.Shimmer {
-		box := art.box
-		b.WriteString(`<rect x="` + num(box.x-30) + `" y="` + num(box.y) + `" width="` + num(box.w+60) + `" height="` + num(box.h) + `" fill="url(#bf-sheen)"/>`)
+		b.WriteString(`<path d="` + shape.body + `" fill="url(#bf-sheen)"/>`)
 		b.WriteString(`<path d="` + art.glints + `" fill="#ffffff" fill-opacity="0.92"/>`)
 	}
-	// The gill cover and the mouth.
-	b.WriteString(`<path d="` + art.face + `" fill="none" stroke="` + back + `" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round"/>`)
-	b.WriteString(`</g>`)
 
 	b.WriteString(`<path d="` + shape.pectoral + `" fill="url(#bf-down)"` + membrane)
 	b.WriteString(`<path d="` + art.pectoralRays + `"` + rays)
 
-	// The eye: a dark rim, the white, a thin gold iris round a pupil that
+	// The eye: a dark rim, an iris of pale gold that fills it, a pupil that
 	// looks ahead, a catchlight and its small echo.
 	x, y, r := shape.eyeX, shape.eyeY, shape.eyeRadius
 	pupilX := fixed1(x + float64(r*eyePupilShift))
 	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + fixed1(r*eyeRimRadius) + `" fill="` + eyeRimColour + `"/>`)
-	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + fixed1(r*eyeWhiteRadius) + `" fill="` + eyeWhiteColour + `"/>`)
-	b.WriteString(`<circle cx="` + pupilX + `" cy="` + num(y) + `" r="` + fixed1(r*eyeIrisRadius) + `" fill="` + eyeIrisColour + `"/>`)
+	b.WriteString(`<circle cx="` + num(x) + `" cy="` + num(y) + `" r="` + fixed1(r*eyeIrisRadius) + `" fill="url(#bf-iris)"/>`)
 	b.WriteString(`<circle cx="` + pupilX + `" cy="` + num(y) + `" r="` + fixed1(r*eyePupilRadius) + `" fill="` + eyePupilColour + `"/>`)
 	b.WriteString(`<circle cx="` + fixed1(x+float64(r*eyeLightShiftX)) + `" cy="` + fixed1(y+float64(r*eyeLightShiftY)) + `" r="` + fixed1(r*eyeLightRadius) + `" fill="#ffffff"/>`)
 	b.WriteString(`<circle cx="` + fixed1(x+float64(r*eyeEchoShiftX)) + `" cy="` + fixed1(y+float64(r*eyeEchoShiftY)) + `" r="` + fixed1(r*eyeEchoRadius) + `" fill="#ffffff" opacity="` + eyeEchoOpacity + `"/>`)

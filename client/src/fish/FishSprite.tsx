@@ -57,6 +57,8 @@ export default function FishSprite({ look, size = 120, facing = "right", animate
   // Rays, scales and the eye's second glint are finer than a pixel on a small sprite, so it goes without them.
   const fine = size >= 80;
   const rot = disease === "fin_rot";
+  // Bloat swells the body downward from a point high on it, so the back stays where the fins are.
+  const bodyOrigin = { transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 4}px` };
   const membrane = { stroke: look.accent, strokeOpacity: 0.9, strokeWidth: 0.8, strokeLinejoin: "round" } as const;
   const rays = { fill: "none", stroke: look.accent, strokeOpacity: 0.8, strokeWidth: 0.6, strokeLinecap: "round" } as const;
   // A membrane is dense and deep where it leaves the body, and clear and bright at its edge.
@@ -112,6 +114,10 @@ export default function FishSprite({ look, size = 120, facing = "right", animate
           <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.26" />
           <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id={`${id}-iris`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={EYE.iris.top} />
+          <stop offset="1" stopColor={EYE.iris.bottom} />
+        </linearGradient>
         {look.pattern === "stripes" && (
           <linearGradient id={`${id}-bars`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={look.secondary} stopOpacity="0.92" />
@@ -126,7 +132,7 @@ export default function FishSprite({ look, size = 120, facing = "right", animate
             <stop offset="1" stopColor={look.secondary} stopOpacity="0" />
           </linearGradient>
         )}
-        {/* Shimmer: a band of pearl across the flank, aqua on one side and rose on the other, with a thin echo behind it. */}
+        {/* Shimmer: a band of pearl across the flank, aqua on one side and rose on the other, with a thin echo behind it. In user space, so it is the same band on every shape that it fills. */}
         {look.shimmer && (
           <linearGradient id={`${id}-sheen`} x1={f(box.x + box.w * 0.24)} y1={box.y} x2={f(box.x + box.w * 0.76)} y2={box.y + box.h} gradientUnits="userSpaceOnUse">
             <stop offset="0.14" stopColor="#8dfff0" stopOpacity="0" />
@@ -157,8 +163,7 @@ export default function FishSprite({ look, size = 120, facing = "right", animate
         ))}
       </g>
 
-      {/* Bloat swells the body downward from a point high on it, so the back stays where the fins are. */}
-      <g className={styles.body} style={{ transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 4}px` }}>
+      <g className={styles.body} style={bodyOrigin}>
         <path d={shape.body} fill={look.primary} />
 
         <g clipPath={url("body")}>
@@ -170,22 +175,28 @@ export default function FishSprite({ look, size = 120, facing = "right", animate
           {fine && <path d={art.scales} fill="none" stroke="#ffffff" strokeOpacity="0.16" strokeWidth="0.5" />}
           <path d={shape.body} fill={url("form")} />
           <path d={shape.body} fill={url("gloss")} />
-          {look.shimmer && <rect className={styles.sheen} x={box.x - 30} y={box.y} width={box.w + 60} height={box.h} fill={url("sheen")} />}
-          {look.shimmer && <path className={styles.glints} d={art.glints} fill="#ffffff" fillOpacity="0.92" />}
-          <path d={art.face} fill="none" stroke={back} strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
+          <path d={art.gill} fill="none" stroke={back} strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
+          <path d={art.mouth} fill="none" stroke={back} strokeOpacity="0.5" strokeWidth="1.2" strokeLinecap="round" />
           {disease === "ich" && <path d={art.ich} fill="#ffffff" fillOpacity="0.95" stroke={back} strokeOpacity="0.45" strokeWidth="0.7" />}
         </g>
       </g>
+
+      {/* The sheen and its glints lie over the body as one group, a direct child of the svg: only there can the browser fade it without painting the whole fish again. It swells with a bloated body. */}
+      {look.shimmer && (
+        <g className={`${styles.body} ${styles.sheen}`} style={bodyOrigin}>
+          <path d={shape.body} fill={url("sheen")} />
+          <path d={art.glints} fill="#ffffff" fillOpacity="0.92" />
+        </g>
+      )}
 
       <g className={styles.pectoral} style={{ transformOrigin: `${shape.pectoralPivot[0]}px ${shape.pectoralPivot[1]}px` }}>
         <path className={styles.membrane} d={rot ? frayed(shape.pectoral, shape.pectoralPivot) : shape.pectoral} fill={url("down")} {...membrane} />
         {fine && <path d={art.pectoralRays} {...rays} />}
       </g>
 
-      {/* The eye: a dark rim, the white, a thin gold iris round a pupil that looks ahead, a catchlight and its small echo. */}
+      {/* The eye: a dark rim, an iris of pale gold that fills it, a pupil that looks ahead, a catchlight and its small echo. */}
       <circle cx={ex} cy={ey} r={f(er * EYE.rim.r)} fill={EYE.rim.fill} />
-      <circle cx={ex} cy={ey} r={f(er * EYE.white.r)} fill={EYE.white.fill} />
-      <circle cx={f(ex + er * EYE.iris.dx)} cy={ey} r={f(er * EYE.iris.r)} fill={EYE.iris.fill} />
+      <circle cx={ex} cy={ey} r={f(er * EYE.iris.r)} fill={url("iris")} />
       <circle cx={f(ex + er * EYE.pupil.dx)} cy={ey} r={f(er * EYE.pupil.r)} fill={EYE.pupil.fill} />
       <circle cx={f(ex + er * EYE.catchlight.dx)} cy={f(ey + er * EYE.catchlight.dy)} r={f(er * EYE.catchlight.r)} fill="#ffffff" />
       {fine && <circle cx={f(ex + er * EYE.echo.dx)} cy={f(ey + er * EYE.echo.dy)} r={f(er * EYE.echo.r)} fill="#ffffff" opacity={EYE.echo.opacity} />}

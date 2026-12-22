@@ -42,7 +42,7 @@ export type TankViewOptions = {
 };
 
 /** Fish are a touch larger than on the 2D stage, to make up for the ones swimming at the back. */
-const FISH_SCALE = 1.16;
+const FISH_SCALE = 1.3;
 const MAX_PIXEL_RATIO = 2;
 const SHADOW_SLOTS = 40;
 const PELLET_SLOTS = 48;
@@ -242,7 +242,8 @@ export class TankView {
   /** Where the keeper is looking from: the pointer's place on the stage, 0–1 on both axes, or null when it left. */
   look(x: number | null, y: number | null) {
     this.gaze = x === null || y === null ? null : { x: clamp(x, 0, 1), y: clamp(y, 0, 1) };
-    this.wake();
+    // With motion off the eye stays at rest, so there is nothing new to paint.
+    if (this.motion) this.wake();
   }
 
   /** The fish at a point of the stage (CSS px), nearest the pane first. */

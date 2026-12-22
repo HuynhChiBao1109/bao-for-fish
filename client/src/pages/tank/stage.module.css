@@ -529,6 +529,13 @@
     radial-gradient(125% 100% at 50% 36%, transparent 54%, color-mix(in oklab, var(--abyss) 52%, transparent) 100%);
 }
 
+/* The 3D tank brings its own depth and shade: the pane keeps its sheen and only a breath of the vignette. */
+.stage[data-depth="deep"] .glass {
+  background:
+    linear-gradient(113deg, color-mix(in oklab, var(--foam) 7%, transparent) 0%, transparent 13%, transparent 84%, color-mix(in oklab, var(--foam) 3%, transparent) 100%),
+    radial-gradient(130% 105% at 50% 40%, transparent 62%, color-mix(in oklab, var(--abyss) 26%, transparent) 100%);
+}
+
 /* --------------------------------------------------------------------- Fish */
 /* Its own stacking context: the fish sort among themselves by depth, yet all stay behind the near plants. */
 .fishLayer {

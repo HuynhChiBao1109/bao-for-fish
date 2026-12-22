@@ -27,7 +27,7 @@ You start as a guest with a stocked tank. No wallet, no sign-up and no payment a
 ## A look inside
 
 <p align="center">
-  <img src="./docs/screenshots/tank.png" alt="The Tank page: four fish swimming in a lit aquarium, with the selected fish's condition and feeding controls beside it" width="100%" />
+  <img src="./docs/screenshots/tank.png" alt="The Tank page: six fish swimming at different depths in a lit 3D aquarium, with the selected fish's condition and feeding controls beside it" width="100%" />
 </p>
 
 <table>
@@ -43,7 +43,7 @@ You start as a guest with a stocked tank. No wallet, no sign-up and no payment a
   </tr>
 </table>
 
-The interface is a dim room with one lit tank. Everything around the aquarium is matte deep-water teal and stays quiet; only the water and the fish glow. Colour is kept for information: tide for what you can act on, seagrass for healthy, lamp-yellow for caution and pearls, coral for danger. Water readings look like the test strips a keeper holds up to the light.
+The interface is a dim room with one lit tank. Everything around the aquarium is matte deep-water teal and stays quiet; only the water and the fish glow. The tank is a real glass box drawn in 3D behind the page: move the pointer, or a finger, and you look around inside it as if through a window, past plants and ornaments to the fish swimming at different depths. A browser without 3D graphics gets the same tank as a flat picture. Colour is kept for information: tide for what you can act on, seagrass for healthy, lamp-yellow for caution and pearls, coral for danger. Water readings look like the test strips a keeper holds up to the light.
 
 ## What a keeper does
 
@@ -105,7 +105,7 @@ Minting is optional, and it is switched off until the server is given a network,
 
 | Folder | What lives there | Read more |
 | --- | --- | --- |
-| [client/](client/) | The web app: React 19, TypeScript, Vite, plain CSS with design tokens. | [client/README.md](client/README.md) |
+| [client/](client/) | The web app: React 19, TypeScript, Vite, plain CSS with design tokens, and three.js for the 3D tank. | [client/README.md](client/README.md) |
 | [server/](server/) | The game API and simulation: Go, Gin, GORM, PostgreSQL. | [server/README.md](server/README.md) |
 | [chain/](chain/) | The `BaoFish` contract, its tests and scripts: Solidity, OpenZeppelin, Hardhat. | [chain/README.md](chain/README.md) |
 

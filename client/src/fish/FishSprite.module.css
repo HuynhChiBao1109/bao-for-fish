@@ -17,14 +17,8 @@
 
 .body,
 .tail,
-.pectoral,
-.sheen {
+.pectoral {
   transform-box: view-box;
-}
-
-.glints {
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
 .sprite[data-animated="true"] .tail {
@@ -35,13 +29,13 @@
   animation: finFlutter 1.3s ease-in-out infinite alternate;
 }
 
-/* The pearly band drifts along the flank and back, and the glints breathe. */
+/*
+ * The pearl breathes: it dims and comes back, slowly. Like the tail and the
+ * pectoral fin it is one animation on a direct child of the svg, which is the
+ * only place a browser can run it without painting the fish again each frame.
+ */
 .sprite[data-animated="true"] .sheen {
-  animation: sheenDrift 5.2s ease-in-out infinite alternate;
-}
-
-.sprite[data-animated="true"] .glints {
-  animation: glintPulse 2.6s ease-in-out infinite alternate;
+  animation: sheenBreathe 3.8s ease-in-out infinite alternate;
 }
 
 /* Fin rot: the fins are drawn ragged (see frayed() in the component); here they turn thin, with a milky edge. */
@@ -86,25 +80,13 @@
   }
 }
 
-@keyframes sheenDrift {
+@keyframes sheenBreathe {
   from {
-    transform: translateX(-9%);
-  }
-
-  to {
-    transform: translateX(9%);
-  }
-}
-
-@keyframes glintPulse {
-  from {
-    opacity: 0.25;
-    transform: scale(0.7);
+    opacity: 0.45;
   }
 
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
@@ -112,8 +94,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sprite[data-animated="true"] .tail,
   .sprite[data-animated="true"] .pectoral,
-  .sprite[data-animated="true"] .sheen,
-  .sprite[data-animated="true"] .glints {
+  .sprite[data-animated="true"] .sheen {
     animation: none;
   }
 }

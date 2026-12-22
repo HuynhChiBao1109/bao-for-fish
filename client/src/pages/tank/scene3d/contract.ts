@@ -100,7 +100,7 @@ export type FishPose = {
   dt: number;
   /** Tail-beat rate: 0.5 idling, 1 an easy cruise, up to 2.6 when darting. */
   beat: number;
-  /** -1 to 1: how hard the fish is turning, positive toward its left side (+z before any rotation). */
+  /** -1 to 1: how hard the fish is turning. Positive swings the nose toward -z before any rotation (its yaw is growing). */
   turn: number;
 };
 

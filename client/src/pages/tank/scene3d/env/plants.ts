@@ -732,10 +732,11 @@ function growLotus(bed: Bed) {
     ],
     0.45,
   );
-  lilies(bed, right(0.7), -0.9, [{ x: right(0.95), z: -1.0, radius: 0.8 }], 0.45);
+  // On the right it keeps close to the wall, clear of the heater behind it.
+  lilies(bed, right(0.45), -0.9, [{ x: right(0.72), z: -1.0, radius: 0.72 }], 0.45);
   for (const [x, z] of [
     [left(0.85), -1.0],
-    [right(0.7), -0.9],
+    [right(0.45), -0.9],
   ]) {
     for (let leaf = 0; leaf < 4; leaf += 1) groundLeaf(bed, x, z, leaf * 1.6 + random(), 0.7 + random() * 0.5, LOTUS.near, 0.9);
   }

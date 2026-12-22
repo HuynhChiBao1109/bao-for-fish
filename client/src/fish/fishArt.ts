@@ -23,8 +23,10 @@ export type FishArt = {
   box: Box;
   /** A hint of scales on the flank, behind the gill cover. Stroke it thinly. */
   scales: string;
-  /** The gill cover and the mouth. Stroke it. */
-  face: string;
+  /** The edge of the gill cover. Stroke it. */
+  gill: string;
+  /** The mouth: a short notch back from the tip of the nose. Stroke it, a little lighter than the gill. */
+  mouth: string;
   /** Rays of the dorsal and ventral fins, and of the pectoral fin. Stroke them thinly. */
   finRays: string;
   pectoralRays: string;
@@ -34,20 +36,23 @@ export type FishArt = {
   spots: string;
   /** The transform that lays PATCHES over this body. */
   patches: string;
-  /** Two glints for a fish that shimmers. */
+  /** Two glints for a fish that shimmers. They are drawn unclipped, so they must lie inside the outline. */
   glints: string;
   /** White specks of ich on the body. */
   ich: string;
 };
 
-/** The eye, in shares of the eye's radius in shapes.ts. The pupil looks toward the nose. */
+/**
+ * The eye, in shares of the eye's radius in shapes.ts. A fish has no white to
+ * its eye: the whole disc inside the rim is iris, pale gold metal that is
+ * lighter at the top, round a pupil that sits a little toward the nose.
+ */
 export const EYE = {
-  rim: { r: 1.06, fill: "#0a2731" },
-  white: { r: 0.97, fill: "#f4f8f5" },
-  iris: { dx: 0.18, r: 0.72, fill: "#efd58d" },
-  pupil: { dx: 0.18, r: 0.6, fill: "#04141b" },
-  catchlight: { dx: 0.42, dy: -0.3, r: 0.2 },
-  echo: { dx: -0.08, dy: 0.34, r: 0.075, opacity: 0.6 },
+  rim: { r: 1.05, fill: "#0a2731" },
+  iris: { r: 0.96, top: "#f7eecb", bottom: "#cfa64e" },
+  pupil: { dx: 0.1, r: 0.6, fill: "#04141b" },
+  catchlight: { dx: 0.36, dy: -0.32, r: 0.2 },
+  echo: { dx: -0.1, dy: 0.36, r: 0.075, opacity: 0.6 },
 } as const;
 
 // One decimal, like tailPath() in shapes.ts.
@@ -343,7 +348,8 @@ export function artFor(body: BodyShape): FishArt {
     art = {
       box,
       scales: scalesPath(box, gillX),
-      face: `M${gillX} ${ey - 6}q-6 11 0 22M${noseX - 1.5} ${noseY + 1}q-3 1.8 -6.4 0.2`,
+      gill: `M${gillX} ${ey - 6}q-6 11 0 22`,
+      mouth: `M${f(noseX - 0.8)} ${f(noseY + 0.4)}L${f(noseX - 5.2)} ${f(noseY + 0.8)}`,
       finRays: finRays(shape.dorsal) + finRays(shape.ventral),
       pectoralRays: leafRays(shape.pectoral),
       stripes: stripesPath(box, gillX),

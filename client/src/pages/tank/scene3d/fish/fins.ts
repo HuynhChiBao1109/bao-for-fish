@@ -178,8 +178,11 @@ function addFin(writer: MeshWriter, fan: Fan, origin: Point, spec: FinSpec) {
   }
 }
 
-/** How many rays a fin of this size would show: about one every three sprite units along its edge. */
-const rayCount = (fan: Fan) => Math.max(5, Math.round((fan.span * fan.far * 0.8) / 3));
+/**
+ * How many rays a fin of this size would show: about one every three sprite units along its edge.
+ * Always a multiple of three: from a distance the shader gathers the rays three to a band.
+ */
+const rayCount = (fan: Fan) => 3 * Math.max(2, Math.round((fan.span * fan.far * 0.8) / 9));
 
 /** How much of the tail's wave the fin kind lets through: a veil trails like silk, a spike is stiff. */
 export const TAIL_SOFTNESS: Record<FinKind, number> = { round: 0.45, fork: 0.2, veil: 1, spike: 0.12 };

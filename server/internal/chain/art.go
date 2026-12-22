@@ -26,8 +26,10 @@ type fishArt struct {
 	box box
 	// scales is a hint of scales on the flank, behind the gill cover.
 	scales string
-	// face is the gill cover and the mouth.
-	face string
+	// gill is the edge of the gill cover.
+	gill string
+	// mouth is a short notch back from the tip of the nose.
+	mouth string
 	// finRays are the rays of the dorsal and ventral fins.
 	finRays      string
 	pectoralRays string
@@ -36,26 +38,26 @@ type fishArt struct {
 	spots   string
 	// patches is the transform that lays patchesPath over this body.
 	patches string
-	// glints are the two glints of a fish that shimmers.
+	// glints are the two glints of a fish that shimmers. They are drawn
+	// unclipped, so they must lie inside the outline.
 	glints string
 }
 
 // The eye, in shares of the eye's radius: EYE in fishArt.ts.
 const (
-	eyeRimRadius   = 1.06
+	eyeRimRadius   = 1.05
 	eyeRimColour   = "#0a2731"
-	eyeWhiteRadius = 0.97
-	eyeWhiteColour = "#f4f8f5"
-	eyeIrisRadius  = 0.72
-	eyeIrisColour  = "#efd58d"
-	eyePupilShift  = 0.18
+	eyeIrisRadius  = 0.96
+	eyeIrisTop     = "#f7eecb"
+	eyeIrisBottom  = "#cfa64e"
+	eyePupilShift  = 0.1
 	eyePupilRadius = 0.6
 	eyePupilColour = "#04141b"
-	eyeLightShiftX = 0.42
-	eyeLightShiftY = -0.3
+	eyeLightShiftX = 0.36
+	eyeLightShiftY = -0.32
 	eyeLightRadius = 0.2
-	eyeEchoShiftX  = -0.08
-	eyeEchoShiftY  = 0.34
+	eyeEchoShiftX  = -0.1
+	eyeEchoShiftY  = 0.36
 	eyeEchoRadius  = 0.075
 	eyeEchoOpacity = "0.6"
 )
@@ -327,7 +329,8 @@ var fishArts = func() map[string]fishArt {
 		arts[name] = fishArt{
 			box:          b,
 			scales:       scalesPath(b, gillX),
-			face:         "M" + num(gillX) + " " + num(shape.eyeY-6) + "q-6 11 0 22M" + num(noseX-1.5) + " " + num(noseY+1) + "q-3 1.8 -6.4 0.2",
+			gill:         "M" + num(gillX) + " " + num(shape.eyeY-6) + "q-6 11 0 22",
+			mouth:        "M" + fixed1(noseX-0.8) + " " + fixed1(noseY+0.4) + "L" + fixed1(noseX-5.2) + " " + fixed1(noseY+0.8),
 			finRays:      finRays(shape.dorsal) + finRays(shape.ventral),
 			pectoralRays: leafRays(shape.pectoral),
 			stripes:      stripesPath(b, gillX),

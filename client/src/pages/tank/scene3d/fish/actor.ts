@@ -93,8 +93,7 @@ export function createFishActor({ look, disease, seed, renderer }: FishActorOpti
   const detailUniforms = { uAccent: { value: new Color(look.accent) } };
 
   const accent = new Color(look.accent);
-  const sheen = new Color(look.secondary).lerp(new Color("#ffffff"), 0.55);
-  const skinMaterial = createSkinMaterial({ map: skin, scales, shimmer: look.shimmer, sheen }, { ...uniforms, ...skinUniforms });
+  const skinMaterial = createSkinMaterial({ map: skin, scales, shimmer: look.shimmer }, { ...uniforms, ...skinUniforms });
   const finMaterial = createFinMaterial(accent, { ...uniforms, ...finUniforms });
   const detailMaterial = createDetailMaterial(eye, { ...uniforms, ...detailUniforms });
 
