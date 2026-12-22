@@ -175,7 +175,7 @@ export function createSand(shared: Shared, renderer: WebGLRenderer, firstDims: T
   grain.anisotropy = ripples.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const sandMaterial = tankMaterial(new MeshStandardMaterial({ map: grain, normalMap: ripples, normalScale: new Vector2(0.55, 0.55), roughness: 0.96, metalness: 0 }), shared, {
-    caustics: 2.6,
+    caustics: 3.3,
     pars: /* glsl */ `
       uniform vec4 uShade[${MAX_SHADE}];
       uniform int uShadeCount;
@@ -198,7 +198,7 @@ export function createSand(shared: Shared, renderer: WebGLRenderer, firstDims: T
   });
   const sand = new Mesh(new BufferGeometry(), sandMaterial);
 
-  const stoneMaterial = tankMaterial(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }), shared, { caustics: 2 });
+  const stoneMaterial = tankMaterial(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }), shared, { caustics: 2.4 });
   const stones = new Mesh(new BufferGeometry(), stoneMaterial);
 
   for (const mesh of [sand, stones]) {

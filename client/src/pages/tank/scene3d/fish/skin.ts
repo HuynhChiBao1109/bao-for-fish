@@ -37,10 +37,13 @@ function blend(into: Rgb, colour: Rgb, amount: number) {
   into[2] += (colour[2] - into[2]) * amount;
 }
 
-const hash = (x: number, y: number) => {
-  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return value - Math.floor(value);
-};
+// A fixed table of random values, one per lattice point; it repeats every 64, far apart enough not to show.
+const HASH = new Float32Array(64 * 64);
+for (let at = 0; at < HASH.length; at += 1) {
+  const value = Math.sin((at & 63) * 127.1 + (at >> 6) * 311.7) * 43758.5453;
+  HASH[at] = value - Math.floor(value);
+}
+const hash = (x: number, y: number) => HASH[((y & 63) << 6) | (x & 63)];
 
 /** Soft noise, 0–1, one bump per unit. */
 function noise(x: number, y: number): number {
@@ -136,6 +139,23 @@ export function scaleNormalTile(): HTMLCanvasElement {
   return canvas;
 }
 
+const SCALE_TILE = 128;
+let scaleTones: Float32Array | null = null;
+
+/** How much lighter or darker the scales make each point of the same two-by-two tile: the lit lips and the shaded seams. Made once. */
+function scaleToneTile(): Float32Array {
+  if (scaleTones) return scaleTones;
+  const tones = new Float32Array(SCALE_TILE * SCALE_TILE);
+  for (let row = 0; row < SCALE_TILE; row += 1) {
+    for (let column = 0; column < SCALE_TILE; column += 1) {
+      const scale = scaleAt(((column + 0.5) / SCALE_TILE) * 2, ((row + 0.5) / SCALE_TILE) * 2);
+      tones[row * SCALE_TILE + column] = 0.06 * scale.light - 0.085 * scale.dark;
+    }
+  }
+  scaleTones = tones;
+  return tones;
+}
+
 // --------------------------------------------------------------------- Skin
 
 // The sprite's own pattern marks (fish/FishSprite.tsx). Keep these in step with it.
@@ -180,14 +200,16 @@ export function skinKey(look: FishLook): string {
 function distanceToLine(x: number, y: number, line: Array<[number, number]>): number {
   let best = Infinity;
   for (let at = 0; at + 1 < line.length; at += 1) {
-    const [ax, ay] = line[at];
-    const [bx, by] = line[at + 1];
-    const ex = bx - ax;
-    const ey = by - ay;
-    const t = clamp01(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1));
-    best = Math.min(best, Math.hypot(x - ax - ex * t, y - ay - ey * t));
+    const from = line[at];
+    const to = line[at + 1];
+    const ex = to[0] - from[0];
+    const ey = to[1] - from[1];
+    const t = clamp01(((x - from[0]) * ex + (y - from[1]) * ey) / (ex * ex + ey * ey || 1));
+    const dx = x - from[0] - ex * t;
+    const dy = y - from[1] - ey * t;
+    best = Math.min(best, dx * dx + dy * dy);
   }
-  return best;
+  return Math.sqrt(best);
 }
 
 export function paintSkin(look: SkinLook, anatomy: Anatomy): HTMLCanvasElement {
@@ -227,76 +249,105 @@ export function paintSkin(look: SkinLook, anatomy: Anatomy): HTMLCanvasElement {
     return [x, slice.mid + down * slice.half, radius];
   });
 
+  // Painting runs once per look but on the page's own thread, so everything that depends on the row or the column alone is worked out ahead of the texel loop.
+  const rowDown = new Float32Array(SKIN_HEIGHT);
+  const rowBack = new Float32Array(SKIN_HEIGHT);
+  const rowBelly = new Float32Array(SKIN_HEIGHT);
+  const rowScale = new Int32Array(SKIN_HEIGHT);
+  for (let row = 0; row < SKIN_HEIGHT; row += 1) {
+    const v = (row + 0.5) / SKIN_HEIGHT;
+    // -1 on the back, 0 on the flank, 1 on the belly: the height in the side view.
+    rowDown[row] = -Math.cos(Math.PI * v);
+    rowBack[row] = Math.pow(1 - smooth(0, 0.46, v), 1.3);
+    rowBelly[row] = 0.22 * smooth(0.6, 1, v);
+    rowScale[row] = Math.min(SCALE_TILE - 1, Math.floor((((v * grid.rows) % 2) / 2) * SCALE_TILE)) * SCALE_TILE;
+  }
+  const scaleTones = scaleToneTile();
+  // cx, cy, radius, strength, soft edge inside, soft edge outside
+  const dots = [...SPOTS.map(([cx, cy, radius]) => [cx, cy, radius, 0.8, 0.9, 0.5]), ...freckles.map(([cx, cy, radius]) => [cx, cy, radius, 0.7, 0.7, 0.4])];
+  const patches = PATCHES.map(([cx, cy, rx, ry, turn]) => ({ cx, cy, rx, ry, cos: Math.cos((turn * Math.PI) / 180), sin: Math.sin((turn * Math.PI) / 180) }));
+  const pattern = look.pattern;
+  const data = image.data;
+
   const colour: Rgb = [0, 0, 0];
   for (let column = 0; column < SKIN_WIDTH; column += 1) {
     const u = (column + 0.5) / SKIN_WIDTH;
     const sx = xTail + u * length;
     const { mid, half } = anatomy.section(sx);
+    // The tail stem takes on a little of the fin's colour.
+    const stem = 0.2 * (1 - smooth(0, 0.15, u));
+    // Scales fade out on the smooth head.
+    const scales = 1 - smooth(headStarts - 0.07, headStarts + 0.02, u);
+    const scaleColumn = Math.min(SCALE_TILE - 1, Math.floor((((u * grid.columns) % 2) / 2) * SCALE_TILE));
+    const nearGill = Math.abs(sx - (ex - 13)) < 8;
+    const nearMouth = sx > xNose - 9;
+    const fade = pattern === "gradient" ? 0.95 * clamp01((150 - sx) / 90) : 0;
+    const dotsHere = pattern === "spots" ? dots.filter(([cx, , radius]) => Math.abs(sx - cx) < radius + 0.6) : dots;
+
     for (let row = 0; row < SKIN_HEIGHT; row += 1) {
-      const v = (row + 0.5) / SKIN_HEIGHT;
-      // -1 on the back, 0 on the flank, 1 on the belly: the height in the side view.
-      const down = -Math.cos(Math.PI * v);
+      const down = rowDown[row];
       const sy = mid + half * down;
 
       // --- The gene pattern, in the second colour
-      let mark = 0;
-      if (look.pattern === "stripes") {
+      let mark = fade;
+      if (pattern === "stripes") {
         for (const band of STRIPES) {
+          if (Math.abs(sx - band + 11.5) > 17) continue;
           // The sprite's slanted bands, bowed so they follow the body round, and narrowing toward back and belly.
           const centre = band - 11.5 - 0.1 * (sy - 60) - 2.6 * down * down + 0.9 * Math.sin(sy * 0.33 + band);
           const reach = 5.5 * (1 - 0.3 * down * down);
           mark = Math.max(mark, 0.66 * (1 - smooth(reach - 1.5, reach + 0.7, Math.abs(sx - centre))));
         }
-      } else if (look.pattern === "spots") {
-        for (const [cx, cy, radius] of SPOTS) mark = Math.max(mark, 0.8 * (1 - smooth(radius - 0.9, radius + 0.5, Math.hypot(sx - cx, sy - cy))));
-        for (const [cx, cy, radius] of freckles) mark = Math.max(mark, 0.7 * (1 - smooth(radius - 0.7, radius + 0.4, Math.hypot(sx - cx, sy - cy))));
-      } else if (look.pattern === "patches") {
-        // The sprite's three ellipses with their edges pushed about, like the blotches of a koi.
-        const wobble = (noise(sx * 0.13 + 7, sy * 0.13) - 0.5) * 0.5 + (noise(sx * 0.31, sy * 0.31 + 3) - 0.5) * 0.2;
-        for (const [cx, cy, rx, ry, turn] of PATCHES) {
-          const angle = (turn * Math.PI) / 180;
-          const dx = sx - cx;
-          const dy = sy - cy;
-          const along = (dx * Math.cos(angle) + dy * Math.sin(angle)) / rx;
-          const across = (-dx * Math.sin(angle) + dy * Math.cos(angle)) / ry;
-          mark = Math.max(mark, 0.86 * (1 - smooth(0.9, 1.08, Math.hypot(along, across) + wobble)));
+      } else if (pattern === "spots") {
+        for (const [cx, cy, radius, strength, inside, outside] of dotsHere) {
+          if (Math.abs(sy - cy) > radius + 0.6) continue;
+          mark = Math.max(mark, strength * (1 - smooth(radius - inside, radius + outside, Math.hypot(sx - cx, sy - cy))));
         }
-      } else if (look.pattern === "gradient") {
-        mark = 0.95 * clamp01((150 - sx) / 90);
+      } else if (pattern === "patches") {
+        // The sprite's three ellipses with their edges pushed about, like the blotches of a koi.
+        for (const patch of patches) {
+          const dx = sx - patch.cx;
+          const dy = sy - patch.cy;
+          const reach = Math.hypot((dx * patch.cos + dy * patch.sin) / patch.rx, (-dx * patch.sin + dy * patch.cos) / patch.ry);
+          // The wobble never moves an edge by more than 0.35, so well inside or well outside there is nothing to work out.
+          if (reach > 1.45) continue;
+          if (reach < 0.53) {
+            mark = 0.86;
+            break;
+          }
+          const wobble = (noise(sx * 0.13 + 7, sy * 0.13) - 0.5) * 0.5 + (noise(sx * 0.31, sy * 0.31 + 3) - 0.5) * 0.2;
+          mark = Math.max(mark, 0.86 * (1 - smooth(0.9, 1.08, reach + wobble)));
+        }
       }
       colour[0] = primary[0];
       colour[1] = primary[1];
       colour[2] = primary[2];
       blend(colour, secondary, mark);
-
-      // --- The tail stem takes on a little of the fin's colour
-      blend(colour, accent, 0.2 * (1 - smooth(0, 0.15, u)));
+      blend(colour, accent, stem);
 
       // --- Countershading: a darker back, a pale belly
-      const back = Math.pow(1 - smooth(0, 0.46, v), 1.3);
+      const back = rowBack[row];
       colour[0] *= 1 - 0.3 * back;
       colour[1] *= 1 - 0.25 * back;
       colour[2] *= 1 - 0.17 * back;
       blend(colour, SHADE, 0.18 * back);
       // The fins' colour runs a little way onto the back.
       blend(colour, accent, 0.12 * back);
-      blend(colour, WHITE, 0.22 * smooth(0.6, 1, v));
+      blend(colour, WHITE, rowBelly[row]);
 
-      // --- Scales, fading out on the smooth head
-      const scales = 1 - smooth(headStarts - 0.07, headStarts + 0.02, u);
-      const scale = scaleAt(u * grid.columns, v * grid.rows);
-      let tone = 1 + scales * (0.06 * scale.light - 0.085 * scale.dark);
+      // --- Scales, and a little unevenness so the skin is not one flat tone
+      let tone = 1 + scales * scaleTones[rowScale[row] + scaleColumn];
       tone += 0.035 * (noise(sx * 0.45, sy * 0.45 + 11) - 0.5);
 
       // --- Gill cover and mouth
-      if (Math.abs(sx - (ex - 13)) < 8) tone -= 0.2 * (1 - smooth(0.4, 1.8, distanceToLine(sx, sy, gill)));
-      if (sx > xNose - 9) tone -= 0.42 * (1 - smooth(0.25, 0.85, distanceToLine(sx, sy, mouth)));
+      if (nearGill && sy > ey - 8 && sy < ey + 18) tone -= 0.2 * (1 - smooth(0.4, 1.8, distanceToLine(sx, sy, gill)));
+      if (nearMouth && Math.abs(sy - noseY - 1.6) < 1.5) tone -= 0.42 * (1 - smooth(0.25, 0.85, distanceToLine(sx, sy, mouth)));
 
       const at = (row * SKIN_WIDTH + column) * 4;
-      image.data[at] = colour[0] * tone;
-      image.data[at + 1] = colour[1] * tone;
-      image.data[at + 2] = colour[2] * tone;
-      image.data[at + 3] = 255;
+      data[at] = colour[0] * tone;
+      data[at + 1] = colour[1] * tone;
+      data[at + 2] = colour[2] * tone;
+      data[at + 3] = 255;
     }
   }
   context.putImageData(image, 0, 0);
