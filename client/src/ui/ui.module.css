@@ -226,7 +226,7 @@
 
 .gaugeZone {
   height: 100%;
-  opacity: 0.42;
+  opacity: 0.55;
 }
 
 .gaugeZone[data-zone="bad"] {
@@ -239,7 +239,7 @@
 
 .gaugeZone[data-zone="good"] {
   background: var(--seagrass);
-  opacity: 0.6;
+  opacity: 0.8;
 }
 
 .gaugePin {

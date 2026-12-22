@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"server/config"
+	"server/internal/auth"
+	"server/internal/clock"
 	"server/internal/database"
 	"server/internal/handler"
 	"server/internal/repository"
@@ -24,29 +26,33 @@ func main() {
 	cfg := config.Load()
 	if cfg.Server.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
-	}
-
-	db, err := database.Open(cfg)
-	if err != nil {
-		slog.Error("database startup failed", "error", err)
-		os.Exit(1)
-	}
-	if cfg.App.AutoMigrate {
-		if err := database.Migrate(db); err != nil {
-			slog.Error("database migration failed", "error", err)
-			os.Exit(1)
+		if cfg.JWT.SecretKey == "change-me-in-production" {
+			slog.Warn("JWT_SECRET still has its default value; set a long random secret before going live")
 		}
 	}
 
-	repository := repository.New(db, cfg.App.ContractAddress, cfg.App.SeedDemoData)
-	if err := repository.SeedCatalog(context.Background()); err != nil {
-		slog.Error("decoration catalog seed failed", "error", err)
-		os.Exit(1)
+	clk := clock.System{}
+	db, err := database.Open(cfg, clk)
+	if err != nil {
+		fatal("database startup failed", err)
 	}
-	gameService := service.New(repository)
-	h := handler.New(gameService, db)
-	router := route.New(h, repository, cfg.App.FrontendURL)
+	if cfg.App.AutoMigrate {
+		if err := database.Migrate(db); err != nil {
+			fatal("database migration failed", err)
+		}
+	}
 
+	repo := repository.New(db)
+	game := service.New(repo, auth.NewTokens(cfg.JWT.SecretKey, clk), service.SettingsFrom(cfg), service.Options{Clock: clk})
+
+	startup, cancelStartup := context.WithTimeout(context.Background(), 2*time.Minute)
+	if err := prepare(startup, game); err != nil {
+		cancelStartup()
+		fatal("game data startup failed", err)
+	}
+	cancelStartup()
+
+	router := route.New(handler.New(game, repo), game, cfg.App.FrontendOrigins())
 	server := &http.Server{
 		Addr:         cfg.Server.Address(),
 		Handler:      router,
@@ -56,10 +62,13 @@ func main() {
 	}
 
 	go func() {
-		slog.Info("Bao for Fish API started", "address", server.Addr, "environment", cfg.Server.Env)
+		slog.Info("Bao for Fish API started",
+			"address", server.Addr,
+			"environment", cfg.Server.Env,
+			"minting_enabled", cfg.Chain.Enabled(),
+		)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("http server failed", "error", err)
-			os.Exit(1)
+			fatal("http server failed", err)
 		}
 	}()
 
@@ -72,4 +81,21 @@ func main() {
 	if err := server.Shutdown(ctx); err != nil {
 		slog.Error("graceful shutdown failed", "error", err)
 	}
+}
+
+// prepare brings the stored game data in line with this version of the
+// server. Every step is idempotent, so it is safe on every start.
+func prepare(ctx context.Context, game *service.Service) error {
+	if err := game.SeedCatalog(ctx); err != nil {
+		return err
+	}
+	if _, err := game.UpgradeLegacyWorlds(ctx); err != nil {
+		return err
+	}
+	return game.EnsureHouseStock(ctx)
+}
+
+func fatal(message string, err error) {
+	slog.Error(message, "error", err)
+	os.Exit(1)
 }

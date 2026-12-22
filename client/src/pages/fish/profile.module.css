@@ -1,0 +1,479 @@
+/* -------------------------------------------------------------------- Hero */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--s-4);
+  color: var(--mist);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.back:hover {
+  color: var(--foam);
+  text-decoration: none;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: var(--s-5) var(--s-6);
+  margin-bottom: var(--s-5);
+}
+
+.heroPlate {
+  min-width: 0;
+}
+
+.identity {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.nameRow h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Level with the first line of the name, however long the name runs. */
+.nameRow button {
+  flex: none;
+  margin-top: 4px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3) var(--s-5);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.facts dt,
+.sheetFacts dt,
+.chainFacts dt,
+.parents dt,
+.diseaseFacts dt {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.facts dd {
+  font-size: var(--text-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.factWide {
+  grid-column: 1 / -1;
+}
+
+/* ----------------------------------------------------------------- Columns */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: var(--s-5);
+}
+
+.column {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.quiet {
+  color: var(--mist);
+}
+
+.panelAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+/* --------------------------------------------------------------- Condition */
+.disease {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+  padding: var(--s-4);
+  border-left: 3px solid var(--coral);
+  border-radius: var(--r-control);
+  background: var(--coral-wash);
+}
+
+.diseaseHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.diseaseHead h3 {
+  color: var(--coral);
+}
+
+.diseaseSince {
+  margin-left: auto;
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.diseaseFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3) var(--s-4);
+}
+
+.diseaseAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.stock,
+.diseaseNote {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.meters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+
+.meterWide {
+  grid-column: 1 / -1;
+}
+
+.care {
+  margin-top: var(--s-5);
+}
+
+.careBlocked {
+  margin-bottom: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--lamp-wash);
+}
+
+.careRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--glass-soft);
+}
+
+.careRow:last-child {
+  padding-bottom: 0;
+}
+
+.careText {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.careText p {
+  margin-top: 2px;
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.careControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.careControls .foodSelect {
+  width: 196px;
+  max-width: 100%;
+}
+
+/* -------------------------------------------------------------- Care sheet */
+.sheetFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3) var(--s-4);
+}
+
+.sheetFacts dd,
+.chainFacts dd {
+  font-weight: 500;
+}
+
+.fit {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.fitTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.fitTop h3 {
+  color: var(--foam);
+}
+
+.fitTop b {
+  color: var(--foam);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.fitNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+
+.fitNote svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.fitNote[data-tone="good"] svg {
+  color: var(--seagrass);
+}
+
+.fitNote[data-tone="warn"] {
+  color: var(--lamp);
+}
+
+.sheetLink {
+  margin-top: var(--s-4);
+}
+
+/* ---------------------------------------------------------------- Breeding */
+.countdown {
+  margin-top: var(--s-2);
+  color: var(--mist);
+}
+
+.countdown b {
+  color: var(--foam);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* ------------------------------------------------------------------ Family */
+.parents {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.parents dd {
+  margin-top: var(--s-1);
+}
+
+/* FishRow carries its own padding; pull it back so plates line up with the text above. */
+.parents dd > a,
+.rows > li > a {
+  margin-inline: calc(var(--s-2) * -1);
+  width: calc(100% + var(--s-4));
+}
+
+.offspring {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.offspring[data-first="true"] {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rows {
+  display: grid;
+  gap: 2px;
+}
+
+/* --------------------------------------------------------------- Ownership */
+.chainFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3) var(--s-4);
+  margin-top: var(--s-4);
+}
+
+.external {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ----------------------------------------------------------------- History */
+.historyLoading {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.timeline {
+  position: relative;
+  display: grid;
+  gap: var(--s-4);
+  padding-left: var(--s-5);
+}
+
+/* The line the markers sit on. */
+.timeline::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 3px;
+  width: 1px;
+  background: var(--glass);
+}
+
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px var(--s-4);
+}
+
+.entry::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(var(--s-5) * -1);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--silt);
+  box-shadow: 0 0 0 3px var(--reef);
+}
+
+.entry[data-tone="good"]::before {
+  background: var(--seagrass);
+}
+
+.entry[data-tone="warn"]::before {
+  background: var(--lamp);
+}
+
+.entry[data-tone="bad"]::before {
+  background: var(--coral);
+}
+
+.entry[data-tone="info"]::before {
+  background: var(--tide);
+}
+
+.entry time {
+  color: var(--silt);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.deltas {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.xp {
+  color: var(--tide);
+  font-weight: 500;
+}
+
+.historyMore {
+  margin-top: var(--s-4);
+  color: var(--silt);
+  font-size: var(--text-xs);
+}
+
+/* ------------------------------------------------------------------ Narrow */
+@media (max-width: 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One stream: care first, reference next, the long history last. */
+  .column {
+    display: contents;
+  }
+
+  .history {
+    order: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .diseaseFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diseaseSince {
+    margin-left: 0;
+  }
+
+  .careControls,
+  .careControls .foodSelect {
+    width: 100%;
+  }
+
+  .careControls .foodSelect {
+    flex: 1 1 140px;
+    width: auto;
+  }
+
+  .entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .entry time {
+    grid-column: 1 / -1;
+  }
+}

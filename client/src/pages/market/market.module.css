@@ -1,0 +1,307 @@
+/* ------------------------------------------------------------------ Header */
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-right: var(--s-2);
+  color: var(--mist);
+  font-size: var(--text-sm);
+}
+
+.tabsRow {
+  margin-bottom: var(--s-5);
+}
+
+/* ------------------------------------------------------------------ Browse */
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-bottom: var(--s-5);
+}
+
+.filters {
+  display: grid;
+  flex: 1 1 420px;
+  grid-template-columns: repeat(3, minmax(0, 208px));
+  gap: var(--s-3);
+}
+
+.resultLine {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 38px;
+  color: var(--mist);
+}
+
+.resultLine > span:first-child {
+  color: var(--foam);
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+  gap: var(--s-4);
+}
+
+.tileFoot {
+  display: grid;
+  gap: 6px;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.tilePrice.tilePrice {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.tileSeller {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 22px;
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.sellerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------- Adopt dialog */
+.sellerLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.sellerLine > span:last-child {
+  color: var(--silt);
+}
+
+/* Tripled on purpose: the dialog wants a lower plate than the profile size. */
+.adoptPlate.adoptPlate.adoptPlate {
+  height: clamp(180px, 26vw, 224px);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-4);
+  margin-top: var(--s-5);
+}
+
+.facts > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.facts dd {
+  font-weight: 500;
+}
+
+.factWide {
+  grid-column: span 2;
+}
+
+.ledger {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.ledger > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.ledger dt {
+  color: var(--mist);
+}
+
+.ledgerTotal {
+  margin-top: var(--s-1);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.ledger .ledgerTotal dt {
+  color: var(--foam);
+  font-weight: 600;
+}
+
+.ledgerTotal dd {
+  font-size: var(--text-md);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--lamp-wash);
+}
+
+.notice > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--lamp);
+}
+
+.notice[data-tone="neutral"] {
+  background: var(--glass-soft);
+}
+
+.notice[data-tone="neutral"] > svg {
+  color: var(--mist);
+}
+
+.notice p + p {
+  margin-top: var(--s-1);
+}
+
+/* ------------------------------------------------------------ Sell dialog */
+.sellFish {
+  margin: 0 calc(var(--s-2) * -1);
+}
+
+.priceForm {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+.priceForm input {
+  max-width: 220px;
+  font-size: var(--text-md);
+}
+
+.payout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--foam);
+}
+
+.consequence {
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+  color: var(--mist);
+}
+
+/* ------------------------------------------------------------- My listings */
+.mine {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 860px;
+}
+
+.listings {
+  display: grid;
+}
+
+.listing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) var(--s-4) var(--s-2) var(--s-2);
+}
+
+.listing + .listing {
+  border-top: 1px solid var(--glass-soft);
+}
+
+.listingFish {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.listingAside {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-5);
+  margin-left: auto;
+}
+
+.listingPrice {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.listingPrice > span:last-child {
+  color: var(--mist);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.footnote {
+  max-width: 62ch;
+  color: var(--mist);
+}
+
+/* ------------------------------------------------------------------ Mobile */
+@media (max-width: 620px) {
+  .balance {
+    margin-right: auto;
+  }
+
+  .filters {
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sortField {
+    grid-column: 1 / -1;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .listing {
+    padding-right: var(--s-2);
+  }
+
+  .listingAside {
+    flex: 1 1 100%;
+    padding: 0 var(--s-2) var(--s-2);
+  }
+
+  .listingPrice {
+    justify-items: start;
+  }
+}

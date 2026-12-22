@@ -1,0 +1,520 @@
+.tabsRow {
+  margin-bottom: var(--s-5);
+}
+
+/* ------------------------------------------------------------------- Today */
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: var(--s-5);
+}
+
+/* The keeper comes first in the document and on small screens, and sits to
+   the right of the tasks when there is room. */
+.keeper {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.todayMain {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.keeperHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.keeperHead h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.keeperHead button {
+  flex: none;
+  margin: -4px calc(var(--s-2) * -1) 0 0;
+}
+
+.keeperNote {
+  margin-top: var(--s-1);
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.keeperFigures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+  margin: var(--s-5) 0 var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.keeperHint {
+  margin-top: var(--s-4);
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+/* ------------------------------------------------------------- Daily tasks */
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 88px;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 56px;
+  padding: var(--s-3) var(--s-5);
+  border-top: 1px solid var(--glass-soft);
+}
+
+/* Title on the left, progress beside it: one line per task, like a checklist. */
+.taskMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 280px);
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+  min-width: 0;
+}
+
+.taskTitle {
+  font-weight: 500;
+}
+
+.task[data-claimed="true"] .taskTitle {
+  color: var(--mist);
+}
+
+.taskProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.taskProgress > span {
+  color: var(--mist);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.taskReward,
+.taskState {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.claimRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--glass-soft);
+  border-radius: 0 0 var(--r-panel) var(--r-panel);
+  background: var(--trench);
+}
+
+.claimRow p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--mist);
+}
+
+/* ------------------------------------------------------------------ Agenda */
+.agenda li + li {
+  border-top: 1px solid var(--glass-soft);
+}
+
+.agenda li:first-child {
+  border-top: 1px solid var(--glass-soft);
+}
+
+.agenda li:last-child .agendaLink {
+  border-radius: 0 0 var(--r-panel) var(--r-panel);
+}
+
+.agendaLink {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  color: inherit;
+  transition: background-color 120ms ease;
+}
+
+.agendaLink:hover {
+  background: var(--glass-soft);
+  text-decoration: none;
+}
+
+.agendaDot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--tide);
+}
+
+.agendaDot[data-severity="warn"] {
+  background: var(--lamp);
+}
+
+.agendaDot[data-severity="urgent"] {
+  background: var(--coral);
+}
+
+.agendaText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agendaTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 500;
+}
+
+.agendaDetail {
+  color: var(--mist);
+}
+
+.agendaGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  color: var(--tide);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------- Journal */
+.journal {
+  max-width: 920px;
+}
+
+.journalBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-bottom: var(--s-5);
+}
+
+.themeField {
+  width: 220px;
+}
+
+.journalCount {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--mist);
+}
+
+.day + .day {
+  margin-top: var(--s-5);
+}
+
+.dayTitle {
+  margin-bottom: var(--s-2);
+  color: var(--mist);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.entries {
+  border: 1px solid var(--glass-soft);
+  border-radius: var(--r-panel);
+  background: var(--reef);
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 68px 28px minmax(0, 1fr) auto;
+  grid-template-areas: "time icon body deltas";
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  padding: 10px var(--s-4);
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--glass-soft);
+}
+
+.entryTime {
+  grid-area: time;
+  color: var(--mist);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.entryIcon {
+  display: grid;
+  grid-area: icon;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--glass-soft);
+  color: var(--mist);
+}
+
+.entryIcon[data-tone="bad"] {
+  background: var(--coral-wash);
+  color: var(--coral);
+}
+
+.entryIcon[data-tone="good"] {
+  background: var(--seagrass-wash);
+  color: var(--seagrass);
+}
+
+.entryIcon[data-tone="info"] {
+  background: var(--tide-wash);
+  color: var(--tide);
+}
+
+.entryBody {
+  grid-area: body;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entryBody a {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.entryDeltas {
+  display: flex;
+  grid-area: deltas;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  font-size: var(--text-xs);
+}
+
+.xp {
+  color: var(--mist);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.journalEnd {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+  color: var(--silt);
+}
+
+/* ------------------------------------------------------------ Achievements */
+.achievements {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 1040px;
+}
+
+.summaryLine {
+  color: var(--mist);
+}
+
+.summaryLine > span {
+  color: var(--foam);
+  font-weight: 600;
+}
+
+.achievement {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.5fr) minmax(150px, 1fr) 72px 124px;
+  grid-template-areas: "icon text progress reward when";
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) var(--s-5);
+}
+
+.achievement + .achievement {
+  border-top: 1px solid var(--glass-soft);
+}
+
+.achievementIcon {
+  display: grid;
+  grid-area: icon;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--glass-soft);
+  color: var(--silt);
+}
+
+.achievement[data-unlocked="true"] .achievementIcon {
+  background: var(--seagrass-wash);
+  color: var(--seagrass);
+}
+
+.achievementText {
+  grid-area: text;
+  min-width: 0;
+}
+
+.achievementText h3 {
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.achievementText p {
+  margin-top: 2px;
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.achievementProgress {
+  display: grid;
+  grid-area: progress;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.achievementProgress > span {
+  min-width: 52px;
+  color: var(--mist);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.achievementReward {
+  display: flex;
+  grid-area: reward;
+  justify-content: flex-end;
+}
+
+.achievementWhen {
+  grid-area: when;
+  color: var(--silt);
+  font-size: var(--text-xs);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.achievement[data-unlocked="true"] .achievementWhen {
+  color: var(--seagrass);
+}
+
+/* ------------------------------------------------------------------- Stats */
+.statGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--s-6) var(--s-7);
+  padding-top: var(--s-2);
+}
+
+.statTitle {
+  margin-bottom: var(--s-2);
+}
+
+.statList > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 40px;
+  border-top: 1px solid var(--glass-soft);
+}
+
+.statList dt {
+  color: var(--mist);
+}
+
+.statList dd {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ Narrow */
+@media (max-width: 1020px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keeper,
+  .todayMain {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .achievement {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon text text"
+      ". progress progress"
+      ". when reward";
+    align-items: start;
+    padding: var(--s-4);
+  }
+
+  .achievementWhen {
+    text-align: left;
+  }
+}
+
+@media (max-width: 720px) {
+  .task {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-2) var(--s-3);
+  }
+
+  .taskMain {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taskReward {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .entry {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon body body"
+      ". time deltas";
+    align-items: start;
+    padding: var(--s-3);
+  }
+
+  .entryBody {
+    align-self: center;
+  }
+
+  .themeField {
+    width: 100%;
+  }
+}

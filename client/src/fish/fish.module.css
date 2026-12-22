@@ -44,6 +44,12 @@
   pointer-events: none;
 }
 
+/* Tags that sit on water get a dark backing so they stay readable. */
+.plate .plateOverlay > span {
+  background: rgba(6, 28, 38, 0.74);
+  backdrop-filter: blur(4px);
+}
+
 /* -------------------------------------------------------------------- Tile */
 .tile {
   display: grid;

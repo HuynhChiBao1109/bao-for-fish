@@ -480,6 +480,8 @@ export type GameRules = {
   market_min_price: number;
   market_max_price: number;
   quarantine_capacity: number;
+  /** Max eggs incubating at once. */
+  hatchery_capacity: number;
 };
 
 export type Catalog = {

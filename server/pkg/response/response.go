@@ -1,6 +1,12 @@
 package response
 
-import "github.com/gin-gonic/gin"
+import (
+	"log/slog"
+
+	"server/internal/apperror"
+
+	"github.com/gin-gonic/gin"
+)
 
 type Envelope struct {
 	Success bool      `json:"success"`
@@ -27,4 +33,15 @@ func Fail(c *gin.Context, status int, code, message string, details any) {
 		Success: false,
 		Error:   &APIError{Code: code, Message: message, Details: details},
 	})
+}
+
+// Error answers with the code, status and message of a game error. Anything
+// that is not a game error is logged and answered as INTERNAL_ERROR, so
+// internals never leak to the client.
+func Error(c *gin.Context, err error) {
+	status, code, message, details, known := apperror.Describe(err)
+	if !known {
+		slog.Error("request failed", "method", c.Request.Method, "path", c.FullPath(), "error", err)
+	}
+	Fail(c, status, code, message, details)
 }

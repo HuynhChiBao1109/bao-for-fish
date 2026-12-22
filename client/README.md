@@ -1,100 +1,52 @@
 # Bao for Fish client
 
-React + TypeScript frontend for the Bao for Fish aquarium.
+React 19 + TypeScript + Vite. Plain CSS with design tokens and CSS Modules, no UI framework.
 
-## Run locally
+## Run
 
 ```powershell
-Copy-Item .env.example .env
 npm install
-npm run dev
+npm run dev                    # http://localhost:4000; needs the API on http://localhost:4001 (see ../server)
+npm run lint
+npm run build
 ```
 
-`VITE_API_URL` must point to the backend API root, for example
-`http://localhost:8080/api/v1`.
+Environment (`.env`, all optional): `VITE_API_URL` (default `http://localhost:4001/api/v1`).
+Chain settings (network, contract address) come from the server's `GET /chain/config`, not from the client build.
 
-## Data modes
+Open `/kit` for the design kit: every shared component on one page, no server needed.
 
-- **Demo** loads `GET /demo/bootstrap` without requiring a wallet. If the API
-  is unavailable, the client keeps working with its bundled demo snapshot.
-- **Real data** connects MetaMask, creates/restores a wallet session, and loads
-  the protected bootstrap API. Care, aquarium, and reward changes are then
-  persisted by the backend.
+## Structure
 
-The selected mode and connected wallet are remembered in local storage.
+| Path | What lives there |
+| --- | --- |
+| `src/api/types.ts` | The API contract: every JSON shape. The server implements exactly this. |
+| `src/api/client.ts` | One typed function per endpoint. |
+| `src/state/store.ts` | The game store: session, snapshot, `act()` for keeper actions, toasts. |
+| `src/state/useResource.ts` | `useResource` for page data that refetches when the snapshot changes; `useNow` for countdowns. |
+| `src/chain/wallet.ts` | Everything that touches the browser wallet (connect, sign in, switch network, mint). |
+| `src/design/` | `tokens.css` (colour, type, space, radius) and `base.css` (reset, fonts). |
+| `src/ui/` | Primitives: Button, IconButton, Panel, Meter, RangeGauge, Tag, Pearls, Tabs, Dialog, Field, TextInput, Select, EmptyState, InlineError, Loading, Skeleton, Stat. |
+| `src/fish/` | FishSprite (the one fish renderer), EggSprite, FishPlate, FishTile, FishRow, FishPickerDialog, ItemIcon, tags, labels, `useCare`. |
+| `src/shell/` | AppShell (navigation rail, water vitals strip, wallet button, toasts) and PageHeader. |
+| `src/pages/<name>/` | One folder per page with its own `*.module.css`. |
 
-## Vite notes
+## How data flows
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+1. `AppShell` boots the store: loads the catalog and chain config, then restores the session from the saved token or creates a guest keeper.
+2. `snapshot` holds the keeper's whole world (player, tank, fish, eggs, inventory, daily tasks, agenda).
+3. Every mutation endpoint returns `{ snapshot, outcome }`. Pages call `act(key, () => api.something())`; the store applies the new snapshot, shows `outcome.message` as a toast, and reports errors. Pages never patch state by hand.
+4. Lists that are not in the snapshot (market listings, journal, water readings, shop, achievements, stats) load through `useResource`, which refetches after each mutation.
 
-Currently, two official plugins are available:
+## Design rules
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The idea: a dim room with one lit tank. Chrome is matte deep-water teal; the only luminous surface is water (the tank and the small fish plates).
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+- Use tokens from `design/tokens.css`. No new colours, no shadows, no gradients outside water.
+- Colour is information: `--tide` interactive or informational, `--seagrass` good, `--lamp` caution and pearls, `--coral` danger. The main action in a view is a `primary` (foam-white) button; there is at most one per view.
+- Type: Unbounded for headings and key figures, Be Vietnam Pro for everything else. Numbers that line up or change in place get the `num` class.
+- Radius follows size: `--r-control` for controls, `--r-panel` for panels, `--r-stage` for the tank.
+- Motion answers an action (a dialog opening, a meter filling). The fish are the only thing that moves by itself. `prefers-reduced-motion` is respected globally.
+- Every fish is drawn by `FishSprite` from `fish.look`. Do not draw fish any other way.
+- Copy: sentence case, plain verbs, the keeper's vocabulary ("Change water", "Quarantine", "Hatchery"). A button says what it does and the toast repeats the same verb. Errors say what happened and how to fix it. Empty screens say what belongs there and offer the next step. No all-caps labels, no eyebrow labels above headings, no emoji.
+- Every page must work from 360 px wide, keep visible keyboard focus, and handle loading, empty and error states.

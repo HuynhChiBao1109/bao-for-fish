@@ -1,0 +1,325 @@
+/* ------------------------------------------------------------------ Header */
+.balance {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 38px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--glass-soft);
+  color: var(--mist);
+  font-size: var(--text-sm);
+}
+
+.balance > span {
+  font-size: var(--text-md);
+}
+
+/* ------------------------------------------------------------------ Layout */
+.layout {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.catalogue {
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+
+  /* Stock comes first in the document (above the shop on a phone), second on a desk. */
+  .layout > .stock {
+    position: sticky;
+    top: calc(var(--strip-height) + var(--s-5));
+    order: 2;
+  }
+}
+
+.shelfBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+
+.shelfNote {
+  color: var(--mist);
+}
+
+/* ------------------------------------------------------------------- Items */
+.items {
+  display: grid;
+  container-type: inline-size;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.itemBody {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.itemTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 24px;
+}
+
+.itemDescription {
+  max-width: 64ch;
+  color: var(--mist);
+}
+
+/* Facts sit on one line with hairlines between them; the clip hides the hairline at the start of each wrapped line. */
+.factsClip {
+  overflow: hidden;
+}
+
+.itemFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin-left: calc(-1 * var(--s-3) - 1px);
+}
+
+.itemFacts li {
+  padding: 0 var(--s-3);
+  border-left: 1px solid var(--glass);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.itemOwned {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.followUp {
+  color: var(--mist);
+}
+
+.itemBuy {
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: start;
+  justify-items: start;
+  gap: var(--s-2);
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  font-size: var(--text-md);
+}
+
+.price small {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.buyRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.buyRow > button {
+  min-width: 76px;
+}
+
+.outcome {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.outcome > span:first-child:not(.short) {
+  font-size: inherit;
+}
+
+.short {
+  color: var(--coral);
+}
+
+.locked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  max-width: 32ch;
+  color: var(--mist);
+}
+
+.locked svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--silt);
+}
+
+@container (min-width: 660px) {
+  .item {
+    grid-template-columns: auto minmax(0, 1fr) 216px;
+    gap: var(--s-5);
+  }
+
+  .itemBuy {
+    grid-column: auto;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .locked {
+    text-align: left;
+  }
+}
+
+/* Quantity stepper */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 3px;
+  border: 1px solid var(--glass);
+  border-radius: var(--r-control);
+  background: var(--trench);
+}
+
+.stepper output {
+  min-width: 30px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------- Loading rows */
+.loadingRows {
+  display: grid;
+}
+
+.loadingRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.loadingRow:first-child {
+  border-top: 0;
+}
+
+.loadingRow > div {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+}
+
+/* -------------------------------------------------------------- Your stock */
+.stockGroup + .stockGroup {
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--glass-soft);
+}
+
+.stockHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.stockHead span {
+  color: var(--mist);
+  font-size: var(--text-xs);
+}
+
+.stockList {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
+.stockLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.stockName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stockQuantity {
+  grid-column: 4;
+  min-width: 26px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.stockQuantity[data-state="low"] {
+  color: var(--lamp);
+}
+
+.stockQuantity[data-state="out"] {
+  color: var(--coral);
+}
+
+.stockQuantity[data-state="none"] {
+  color: var(--silt);
+  font-weight: 400;
+}
+
+.restock {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.stockLine .restock {
+  grid-column: 2 / -1;
+}
+
+.stockEmpty {
+  margin-top: var(--s-2);
+  color: var(--mist);
+}
+
+.stockEmpty[data-tone="bad"] {
+  color: var(--coral);
+}
+
+.stockNeed {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--coral-wash);
+}
+
+.stockNeed p {
+  color: var(--foam);
+}

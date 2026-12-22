@@ -4,4 +4,8 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // The API allows this origin by default (FRONTEND_URL) and the Docker image
+  // serves on the same port, so dev and production share one address.
+  server: { port: 4000, strictPort: true },
+  preview: { port: 4000, strictPort: true },
 })

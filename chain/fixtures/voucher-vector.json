@@ -1,0 +1,49 @@
+{
+  "description": "EIP-712 test vector for BaoFish mint vouchers. Any implementation that signs or checks vouchers (the Go server, a TypeScript client) must reproduce these exact values from the same inputs.",
+  "warning": "PUBLIC TEST KEY. signer.privateKey is Hardhat's well-known account #1; everyone knows it. It must never hold real funds and must never be used as the minter on a real network.",
+  "generatedBy": "chain/scripts/voucher-vector.ts (npm run vector)",
+  "encoding": "uint256 values are strings so no JSON parser rounds them: tokenId and deadline in decimal, genes as 32-byte hex.",
+  "domain": {
+    "name": "BaoFish",
+    "version": "1",
+    "chainId": 31337,
+    "verifyingContract": "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+  },
+  "typeStrings": {
+    "domain": "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+    "voucher": "MintVoucher(address to,uint256 tokenId,uint256 genes,uint256 deadline)"
+  },
+  "typeHashes": {
+    "domain": "0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f",
+    "voucher": "0x8e957012755b80d046baab633cd8854b172d0b183ac4d2260838e956213d973d"
+  },
+  "voucher": {
+    "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "tokenId": "42",
+    "genes": "0x00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+    "deadline": "1900000000"
+  },
+  "signer": {
+    "address": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "privateKey": "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+  },
+  "domainSeparator": "0x5364a99bec0356ab9df352b9a168afd1294712918e0fdfdf2114e5a4124f1d40",
+  "structHash": "0xd4953aa634cc74355a52d862a2410821976d23076c40c527eb1d6b1ff62236c1",
+  "digest": "0x98908f43c27997c8e5344e75aa1817c25766a0776806e5de4ff02158d924bb36",
+  "signature": "0x1e2e986ada7b8f63ae3a9040fe5b619fcb2076f31f40175565bba63d59471c6e35c6065119b630134b9bcbd7ae536fb7828f19134aed4a471a1d3dd49baa340d1b",
+  "signatureParts": {
+    "r": "0x1e2e986ada7b8f63ae3a9040fe5b619fcb2076f31f40175565bba63d59471c6e",
+    "s": "0x35c6065119b630134b9bcbd7ae536fb7828f19134aed4a471a1d3dd49baa340d",
+    "v": 27
+  },
+  "howToReproduce": [
+    "typeHashes.domain  = keccak256(typeStrings.domain)",
+    "typeHashes.voucher = keccak256(typeStrings.voucher)",
+    "domainSeparator = keccak256(typeHashes.domain . keccak256(name) . keccak256(version) . uint256(chainId) . address(verifyingContract))",
+    "structHash      = keccak256(typeHashes.voucher . address(to) . uint256(tokenId) . uint256(genes) . uint256(deadline))",
+    "digest          = keccak256(0x1901 . domainSeparator . structHash)",
+    "signature       = r . s . v  (65 bytes) = secp256k1 signature of digest with signer.privateKey",
+    "Here '.' joins bytes, and every address / uint256 is left-padded to 32 bytes (Solidity abi.encode).",
+    "The contract only accepts v = 27 or 28. Libraries that return a recovery id of 0 or 1 in the last byte (for example go-ethereum's crypto.Sign) need 27 added to it."
+  ]
+}
