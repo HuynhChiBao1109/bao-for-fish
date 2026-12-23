@@ -12,6 +12,7 @@
  */
 import type { BufferGeometry } from "three";
 
+import { EYE } from "../../../../fish/fishArt";
 import { toLocal } from "./anatomy";
 import type { Anatomy } from "./anatomy";
 import { MeshWriter, roomyBounds } from "./mesh";
@@ -23,7 +24,7 @@ const DETAIL_LAYOUT = { position: 3, normal: 3, uv: 2, aTone: 1, aRay: 3, aFlexD
 /** The eye texture keeps a margin around the eye's disc; this is the disc's radius in texture space. */
 export const EYE_DISC = 0.46;
 /** The eye's outer edge, dark rim included, in shares of the eye's radius in shapes.ts: the sprite's own eye (fish/fishArt.ts). */
-export const EYE_RIM = 1.05;
+export const EYE_RIM = EYE.rim.r;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

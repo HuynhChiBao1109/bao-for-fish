@@ -12,7 +12,7 @@
  * up with the card's colours.
  */
 import type { FishLook } from "../../../../api/types";
-import { PATCHES, artFor } from "../../../../fish/fishArt";
+import { EYE, PATCHES, artFor } from "../../../../fish/fishArt";
 import type { Anatomy } from "./anatomy";
 import { EYE_DISC, EYE_RIM } from "./details";
 import { bounds } from "./outline";
@@ -424,13 +424,13 @@ export function paintEye(): HTMLCanvasElement {
     context.fill();
   };
 
-  context.fillStyle = "#0a2731";
+  context.fillStyle = EYE.rim.fill;
   context.fillRect(0, 0, size, size);
-  const iris = context.createLinearGradient(0, centre - 0.96 * share, 0, centre + 0.96 * share);
-  iris.addColorStop(0, "#f7eecb");
-  iris.addColorStop(1, "#cfa64e");
-  circle(centre, centre, 0.96 * share, iris);
-  circle(centre + 0.1 * share, centre, 0.6 * share, "#04141b");
-  circle(centre + 0.36 * share, centre - 0.32 * share, 0.2 * share, "#ffffff");
+  const iris = context.createLinearGradient(0, centre - EYE.iris.r * share, 0, centre + EYE.iris.r * share);
+  iris.addColorStop(0, EYE.iris.top);
+  iris.addColorStop(1, EYE.iris.bottom);
+  circle(centre, centre, EYE.iris.r * share, iris);
+  circle(centre + EYE.pupil.dx * share, centre, EYE.pupil.r * share, EYE.pupil.fill);
+  circle(centre + EYE.catchlight.dx * share, centre + EYE.catchlight.dy * share, EYE.catchlight.r * share, "#ffffff");
   return canvas;
 }

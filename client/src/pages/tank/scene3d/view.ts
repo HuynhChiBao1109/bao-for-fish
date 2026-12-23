@@ -289,8 +289,8 @@ export class TankView {
     this.pellets.geometry.dispose();
     this.pellets.material.dispose();
     this.renderer.dispose();
-    // Browsers keep only a handful of live contexts; hand this one back at once.
-    this.renderer.forceContextLoss();
+    // Browsers keep only a handful of live contexts; hand this one back at once (unless the browser already took it).
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
   }
 
   // ------------------------------------------------------------------ Loop
